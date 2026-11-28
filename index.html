@@ -54,14 +54,14 @@
   <div id="app" class="app hidden">
     <header class="topbar">
       <div class="brand">
-        <button class="logo-slot" id="logoSlot" title="Click to upload a PNG logo" type="button">
+        <button class="logo-slot" id="logoSlot" title="Click to upload a PNG logo or an animated GIF" type="button">
           <img id="logoImg" alt="Company logo" class="hidden" />
           <span class="logo-ph" id="logoPh">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16l4.5-5 3.5 4 2.5-3L20 16M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-            <span>Your logo<br/><small>PNG</small></span>
+            <span>Your logo<br/><small>PNG or GIF</small></span>
           </span>
         </button>
-        <input type="file" id="logoInput" accept="image/png" hidden />
+        <input type="file" id="logoInput" accept="image/png,image/gif" hidden />
         <div class="brand-text">
           <input id="companyName" class="company-name" value="Thriftaholics" aria-label="Company name" spellcheck="false" />
           <span class="company-tag" id="companyTag">Inventory &amp; Sales</span>
@@ -383,9 +383,10 @@
             <div class="logo-row">
               <div class="logo-preview" id="logoPreview"><span class="muted small">No logo</span></div>
               <div>
-                <button class="btn btn-ghost" id="btnLogoUpload" type="button">Upload PNG logo</button>
+                <button class="btn btn-ghost" id="btnLogoUpload" type="button">Upload logo (PNG or GIF)</button>
                 <button class="btn btn-ghost" id="btnLogoRemove" type="button">Remove</button>
-                <p class="muted small">Square or wide PNG, transparent background recommended. Max 1&nbsp;MB.</p>
+                <button class="btn btn-ghost hidden" id="btnAnimRemove" type="button">Stop animation</button>
+                <p class="muted small"><b>PNG</b> (max 1&nbsp;MB, transparent background recommended) is used on labels, slips, invoices and reports. An <b>animated GIF</b> (max 300&nbsp;KB) plays in the top bar only — your PNG logo stays on everything you print.</p>
               </div>
             </div>
           </div>
@@ -536,6 +537,7 @@
   <script src="js/ext-invoice.js" defer></script>
   <script src="js/ext-quickadd.js" defer></script>
   <script src="js/ext-tidy.js" defer></script>
+  <script src="js/ext-shops.js" defer></script>
   <script src="js/celebrate.js" defer></script>
   <script src="firebase-config.js" defer></script>
   <script src="js/cloud-sync.js" defer></script>
