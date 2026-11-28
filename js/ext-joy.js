@@ -136,54 +136,117 @@
      ===================================================== */
   const SKEY = 'thrift-season';
   const seasonOn = () => { try { return localStorage.getItem(SKEY) !== 'off'; } catch (_) { return true; } };
+  const HKEY = 'thrift-holiday';
+  const holidayOn = () => { try { return localStorage.getItem(HKEY) !== 'off'; } catch (_) { return true; } };
   function season(d = new Date()) {
     const m = d.getMonth() + 1, day = d.getDate(), md = m * 100 + day;
-    if (md >= 1201 || md <= 105) return { k: 'snow', name: 'Winter snow', icons: ['❄', '❅', '✻'], colors: ['#ffffff', '#e6f2ff', '#d8ecff'] };
-    if (md >= 207 && md <= 214) return { k: 'hearts', name: 'Valentine hearts', icons: ['♥'], colors: ['#ff8fa3', '#ffb3c1', '#e7b84f'] };
+    if (md >= 1201 || md <= 228) return { k: 'snow', name: 'Winter snow', icons: ['❄', '❅', '✻'], colors: ['#ffffff', '#e6f2ff', '#d8ecff'] };
     if (md >= 320 && md <= 531) return { k: 'petals', name: 'Spring petals', icons: ['❀', '✿'], colors: ['#ffd1dc', '#fff0f5', '#ffe4a8'] };
-    if (md >= 701 && md <= 705) return { k: 'stars', name: 'Summer stars', icons: ['★', '✦'], colors: ['#ffffff', '#e7b84f', '#ff8f8f'] };
-    if (md >= 1001 && md <= 1130) return { k: 'leaves', name: 'Autumn leaves', icons: ['🍂', '🍁'], colors: [] };
+    if (md >= 621 && md <= 831) return { k: 'sun', name: 'Summer sparkles', icons: ['✦', '·', '✧'], colors: ['#ffe9a8', '#ffffff', '#ffd27a'] };
+    if (md >= 923 && md <= 1130) return { k: 'leaves', name: 'Autumn leaves', icons: ['🍂', '🍁'], colors: [] };
     return null;
   }
-  X.season = season;
-  let seasonRaf = 0;
-  function startSeason() {
+  /* Holidays: each has a date and a window of days before/after when its decorations show.
+     When two overlap, the one closest to today wins (a tie goes to the one still coming). */
+  const nthDow = (y, mo, dow, n) => { const d = new Date(y, mo - 1, 1); const add = (dow - d.getDay() + 7) % 7; return new Date(y, mo - 1, 1 + add + (n - 1) * 7); };
+  const lastDow = (y, mo, dow) => { const d = new Date(y, mo, 0); return new Date(y, mo - 1, d.getDate() - ((d.getDay() - dow + 7) % 7)); };
+  function easter(y) { // Anonymous Gregorian algorithm
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+      h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+      mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(y, mo - 1, da);
+  }
+  const HOLIDAYS = [
+    { k: 'newyear', name: 'New Year', date: (y) => new Date(y, 0, 1), before: 2, after: 1, icons: ['🎉', '🎊', '✨', '🥂'] },
+    { k: 'valentine', name: 'Valentine’s Day', date: (y) => new Date(y, 1, 14), before: 7, after: 0, icons: ['💕', '💖', '♥'], colors: ['#ff8fa3'] },
+    { k: 'stpat', name: 'St. Patrick’s Day', date: (y) => new Date(y, 2, 17), before: 4, after: 0, icons: ['☘️', '🍀'] },
+    { k: 'easter', name: 'Easter', date: easter, before: 6, after: 1, icons: ['🥚', '🐣', '🌷', '🐰'] },
+    { k: 'mother', name: 'Mother’s Day', date: (y) => nthDow(y, 5, 0, 2), before: 6, after: 0, icons: ['💐', '🌸', '💗'] },
+    { k: 'memorial', name: 'Memorial Day', date: (y) => lastDow(y, 5, 1), before: 3, after: 0, icons: ['🎖️', '★', '★'], colors: ['#ffffff', '#ff6b6b', '#8fb8ff'] },
+    { k: 'father', name: 'Father’s Day', date: (y) => nthDow(y, 6, 0, 3), before: 6, after: 0, icons: ['👔', '🧢', '⭐'] },
+    { k: 'july4', name: 'Fourth of July', date: (y) => new Date(y, 6, 4), before: 4, after: 1, icons: ['🎆', '🎇', '★', '★'], colors: ['#ffffff', '#ff6b6b', '#8fb8ff'] },
+    { k: 'school', name: 'Back to school', date: (y) => nthDow(y, 9, 1, 1), before: 10, after: 0, icons: ['🎒', '✏️', '📚'] },
+    { k: 'halloween', name: 'Halloween', date: (y) => new Date(y, 9, 31), before: 10, after: 0, icons: ['🎃', '👻', '🦇', '🍬'] },
+    { k: 'muertos', name: 'Día de los Muertos', date: (y) => new Date(y, 10, 1), before: 0, after: 1, icons: ['🌼', '🕯️', '💀'] },
+    { k: 'thanks', name: 'Thanksgiving', date: (y) => nthDow(y, 11, 4, 4), before: 6, after: 0, icons: ['🦃', '🥧', '🌽'] },
+    { k: 'shopping', name: 'Black Friday to Cyber Monday', date: (y) => { const t = nthDow(y, 11, 4, 4); return new Date(y, 10, t.getDate() + 2); }, before: 1, after: 2, icons: ['🛍️', '🏷️', '💸', '🛒'] },
+    { k: 'christmas', name: 'Christmas', date: (y) => new Date(y, 11, 25), before: 14, after: 1, icons: ['🎄', '🎁', '⭐', '🔔'] },
+    { k: 'nye', name: 'New Year', date: (y) => new Date(y + 1, 0, 1), before: 4, after: -1, icons: ['🎉', '🎊', '✨', '🥂'] },
+  ];
+  const dayNo = (d) => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5);
+  function holiday(d = new Date()) {
+    const today = dayNo(d); let best = null;
+    for (const h of HOLIDAYS) for (const y of [d.getFullYear() - 1, d.getFullYear()]) {
+      const diff = dayNo(h.date(y)) - today; // >0 coming, <0 just passed
+      if (diff > h.before || -diff > h.after) continue;
+      const score = Math.abs(diff) * 2 + (diff < 0 ? 1 : 0);
+      if (!best || score < best.score) best = { ...h, colors: h.colors || [], diff, score };
+    }
+    return best;
+  }
+  X.season = season; X.holiday = holiday;
+  let seasonRaf = 0, seasonDay = '', seasonVis = null, seasonResize = null;
+  function startSeason(at) {
     stopSeason();
-    const sn = season(); const bar = document.querySelector('.topbar');
-    if (!sn || !seasonOn() || reduced() || !bar) return;
+    const d = at || new Date();
+    seasonDay = d.toDateString();
+    const sn = seasonOn() ? season(d) : null, hd = holidayOn() ? holiday(d) : null;
+    const bar = document.querySelector('.topbar');
+    if ((!sn && !hd) || reduced() || !bar) return;
+    // with a holiday on, about half of the floating bits are holiday ones
+    const sets = [sn, hd].filter(Boolean);
     const cv = document.createElement('canvas'); cv.className = 'season-fx'; cv.setAttribute('aria-hidden', 'true');
+    cv.dataset.season = sn ? sn.k : ''; cv.dataset.holiday = hd ? hd.k : '';
     bar.appendChild(cv);
     const ctx = cv.getContext('2d'); const dpr = Math.min(2, window.devicePixelRatio || 1);
     const size = () => { cv.width = bar.clientWidth * dpr; cv.height = bar.clientHeight * dpr; };
-    size(); window.addEventListener('resize', size);
+    size(); seasonResize = size; window.addEventListener('resize', size);
     const n = Math.max(8, Math.min(22, Math.round(bar.clientWidth / 60)));
-    const P = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.8, v: 0.08 + Math.random() * 0.12, w: Math.random() * Math.PI * 2, i: Math.floor(Math.random() * sn.icons.length), c: sn.colors.length ? sn.colors[Math.floor(Math.random() * sn.colors.length)] : null, r: Math.random() * Math.PI }));
+    const P = Array.from({ length: n }, (_, i) => {
+      const set = sets.length > 1 ? (i % 2 ? hd : sn) : sets[0];
+      return { set, x: Math.random(), y: Math.random(), s: (set === hd ? 0.85 : 0.6) + Math.random() * 0.8, v: 0.08 + Math.random() * 0.12, w: Math.random() * Math.PI * 2, i: Math.floor(Math.random() * set.icons.length), c: set.colors.length ? set.colors[Math.floor(Math.random() * set.colors.length)] : null, r: Math.random() * Math.PI };
+    });
     let last = performance.now();
     const tick = (now) => {
       const dt = Math.min(50, now - last) / 1000; last = now;
       const Wc = cv.width, Hc = cv.height; ctx.clearRect(0, 0, Wc, Hc);
       P.forEach((p) => {
-        p.y += p.v * dt * (sn.k === 'stars' ? 0.4 : 1); p.w += dt * 1.4; p.r += dt * 0.6;
+        const k = p.set.k, slow = k === 'sun' || k === 'july4' || k === 'newyear' || k === 'nye';
+        p.y += p.v * dt * (slow ? 0.45 : 1); p.w += dt * 1.4; p.r += dt * 0.6;
         if (p.y > 1.15) { p.y = -0.15; p.x = Math.random(); }
         const x = (p.x + Math.sin(p.w) * 0.015) * Wc, y = p.y * Hc;
-        ctx.save(); ctx.translate(x, y); ctx.rotate(sn.k === 'leaves' || sn.k === 'petals' ? Math.sin(p.r) * 0.8 : 0);
-        ctx.globalAlpha = sn.k === 'stars' ? 0.5 + Math.sin(p.w * 2) * 0.4 : 0.75;
-        ctx.font = `${Math.round(14 * p.s * dpr)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        if (p.c) ctx.fillStyle = p.c; ctx.fillText(sn.icons[p.i], 0, 0); ctx.restore();
+        ctx.save(); ctx.translate(x, y); ctx.rotate(k === 'leaves' || k === 'petals' ? Math.sin(p.r) * 0.8 : Math.sin(p.r) * 0.25);
+        ctx.globalAlpha = slow ? 0.55 + Math.sin(p.w * 2) * 0.35 : 0.8;
+        ctx.font = `${Math.round(14 * p.s * dpr)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (p.c) ctx.fillStyle = p.c; ctx.fillText(p.set.icons[p.i], 0, 0); ctx.restore();
       });
       seasonRaf = requestAnimationFrame(tick);
     };
     seasonRaf = requestAnimationFrame(tick);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(seasonRaf); else if (document.querySelector('.season-fx')) { last = performance.now(); seasonRaf = requestAnimationFrame(tick); } });
+    seasonVis = () => { if (document.hidden) cancelAnimationFrame(seasonRaf); else if (document.querySelector('.season-fx')) { if (!at && new Date().toDateString() !== seasonDay) { startSeason(); return; } last = performance.now(); seasonRaf = requestAnimationFrame(tick); } };
+    document.addEventListener('visibilitychange', seasonVis);
   }
-  function stopSeason() { cancelAnimationFrame(seasonRaf); document.querySelectorAll('.season-fx').forEach((c) => c.remove()); }
+  // a new day can bring a new holiday: check once an hour while the app stays open
+  setInterval(() => { if (seasonDay && new Date().toDateString() !== seasonDay && document.querySelector('.season-fx, .topbar')) startSeason(); }, 3600e3);
+  function stopSeason() {
+    cancelAnimationFrame(seasonRaf); document.querySelectorAll('.season-fx').forEach((c) => c.remove());
+    if (seasonVis) document.removeEventListener('visibilitychange', seasonVis);
+    if (seasonResize) window.removeEventListener('resize', seasonResize);
+    seasonVis = seasonResize = null;
+  }
+  X.seasonPreview = (date) => startSeason(date ? new Date(date) : undefined);
   function renderSeasonSetting() {
     const anchor = document.getElementById('setShowName'); if (!anchor || document.getElementById('setSeason')) return;
-    const sn = season();
+    const sn = season(), hd = holiday();
+    const when = (h) => (h.diff > 1 ? `in ${h.diff} days` : h.diff === 1 ? 'tomorrow' : h.diff === 0 ? 'today' : 'just passed');
     const lab = document.createElement('label'); lab.className = 'check';
     lab.innerHTML = `<input type="checkbox" id="setSeason" ${seasonOn() ? 'checked' : ''}> ✨ Seasonal touches in the header <span class="muted small">${sn ? `(now: ${sn.name})` : '(snow in winter, petals in spring, leaves in fall…)'}</span>`;
+    const lab2 = document.createElement('label'); lab2.className = 'check';
+    lab2.innerHTML = `<input type="checkbox" id="setHoliday" ${holidayOn() ? 'checked' : ''}> 🎉 Holiday touches in the header <span class="muted small">${hd ? `(now: ${esc(hd.name)} ${hd.icons[0]} — ${when(hd)})` : '(pumpkins for Halloween, trees for Christmas… shown in the days before each holiday)'}</span>`;
     anchor.closest('label').insertAdjacentElement('afterend', lab);
-    lab.querySelector('input').addEventListener('change', (e) => { try { localStorage.setItem(SKEY, e.target.checked ? 'on' : 'off'); } catch (_) { /* ignore */ } if (e.target.checked) startSeason(); else stopSeason(); });
+    lab.insertAdjacentElement('afterend', lab2);
+    lab.querySelector('input').addEventListener('change', (e) => { try { localStorage.setItem(SKEY, e.target.checked ? 'on' : 'off'); } catch (_) { /* ignore */ } startSeason(); });
+    lab2.querySelector('input').addEventListener('change', (e) => { try { localStorage.setItem(HKEY, e.target.checked ? 'on' : 'off'); } catch (_) { /* ignore */ } startSeason(); });
   }
 
   /* =====================================================
@@ -289,6 +352,10 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.11.28h', d: 'Nov 28, 2026', items: [
+      ['🎉', 'Holiday touches', 'In the days before a holiday, its decorations float across the top bar together with the season — pumpkins for Halloween, turkeys for Thanksgiving, shopping bags for Black Friday weekend, trees and gifts for Christmas, and more. The closest holiday wins.'],
+      ['☁️', 'Clearer Getting started', 'The Guide now recommends cloud sync and explains that synced data stays encrypted and private.']
+    ] },
     { v: '2026.11.28g', d: 'Nov 28, 2026', items: [
       ['🧭', '“Show me” works again', 'Show me buttons in the Guide (and the app tour) open the right Settings section and point at the setting, even when that section is closed.']
     ] },

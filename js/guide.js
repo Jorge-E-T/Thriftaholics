@@ -546,7 +546,7 @@
           ['🗂️', 'Lists', 'Categories, statuses and expense categories.'],
           ['💱', 'Currency', 'How money is shown.'],
           ['🎉', 'Celebration', 'Turn the sale celebration on or off; preview it.'],
-          ['✨', 'Seasonal touches', 'Gentle decorations float across the header: snow in winter, hearts before Valentine’s Day, petals in spring, stars around July 4th, leaves in fall. Settings → Business → <b>Seasonal touches</b> (per device). They stay still if your phone is set to reduce motion.'],
+          ['✨', 'Seasonal & holiday touches', 'Gentle decorations float across the top bar: snow in winter, petals in spring, sparkles in summer, leaves in fall. In the days before a holiday its own decorations join in — hearts for Valentine’s Day, clovers for St. Patrick’s, eggs for Easter, flowers for Mother’s Day, fireworks for the Fourth of July, pumpkins for Halloween, marigolds for Día de los Muertos, turkeys for Thanksgiving, shopping bags from Black Friday to Cyber Monday, trees and gifts for Christmas and confetti for New Year. When two holidays are near, the closest one wins. Turn either one off in Settings → Business (✨ Seasonal touches / 🎉 Holiday touches). They pause when your device is set to reduce motion.'],
           ['🆕', 'What’s new', 'After each update, a short note shows what changed — once per device. See it again any time: Settings → Business → <b>🆕 What’s new</b>, or search “what’s new”.'],
           ['📉', 'Selling plan', 'Price-drop steps, days between drops, rounding (cents, whole dollars, .99), relist and decide timing, deep discount.'],
           ['🎯', 'Goals', 'Monthly sales, profit and items sold.'],
