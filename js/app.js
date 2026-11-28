@@ -2268,6 +2268,65 @@
       ${rows.map(({ p, e, profit }) => `<tr><td><span class="plat-dot" style="--pc:${esc(p.color)}"></span> ${esc(p.name)} ${profit === best ? '<span class="badge b-sold">best</span>' : ''}</td><td>${U.money(e.fees)}</td><td>${U.pct(e.rate)}</td><td>${U.money(e.payout)}</td><td>${e.sellerShip ? U.money(e.sellerShip) : '—'}</td><td class="${profit < 0 ? 'neg' : 'pos'}">${U.money(profit)}</td></tr>`).join('')}</table>
       <p class="note muted small">Estimates from each platform’s fee settings. Buyer-paid shipping counts toward fees only where a platform charges fees on shipping.</p>`;
   }
+  /* Arrange platforms: the order here is the order everywhere (Platforms tab, Cross-list, lists and menus) */
+  async function arrangePlatforms() {
+    const ps = profiles(); if (ps.length < 2) { U.toast('Add another platform first.'); return; }
+    let order = ps.map((p) => p.id);
+    const byId = new Map(ps.map((p) => [p.id, p]));
+    const sales = (p) => platformStats(p).sold;
+    const body = document.createElement('div');
+    body.innerHTML = `<p class="muted small" style="margin-top:0">Drag the ⠿ handle, or use the arrows. This order is used on the Platforms tab, in Cross-list and in the platform menus.</p>
+      <div class="po-quick"><span class="muted small">Quick sort:</span>
+        <button type="button" class="btn btn-sm btn-ghost" data-po-sort="mine">My shops first</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-po-sort="sales">Most sales</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-po-sort="az">A–Z</button></div>
+      <ol class="po-list"></ol>`;
+    const list = body.querySelector('.po-list');
+    const draw = () => {
+      list.innerHTML = order.map((id, i) => { const p = byId.get(id); return `<li class="po-row ${p.active === false ? 'inactive' : ''}" data-id="${esc(id)}" style="--pc:${esc(p.color)}">
+        <span class="po-handle" title="Drag to move" aria-hidden="true">⠿</span><span class="plat-dot"></span>
+        <span class="po-name">${esc(p.name)}${p.active === false ? ' <span class="badge b-other">Hidden</span>' : ''}${inXl(p) && profiles().some(inXl) ? ' <span class="plat-xl">Cross-list ✓</span>' : ''}</span>
+        <button type="button" class="btn btn-sm btn-ghost po-mv" data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(p.name)} up">↑</button>
+        <button type="button" class="btn btn-sm btn-ghost po-mv" data-mv="1" ${i === order.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(p.name)} down">↓</button></li>`; }).join('');
+    };
+    draw();
+    body.addEventListener('click', (e) => {
+      const s = e.target.closest('[data-po-sort]');
+      if (s) {
+        const k = s.dataset.poSort, nameOf = (id) => byId.get(id).name.toLowerCase(), pos = new Map(order.map((id, i) => [id, i]));
+        const rank = (id) => { const p = byId.get(id); return (p.active === false ? 2 : 0) + (inXl(p) ? 0 : 1); };
+        order.sort((a, b) => (k === 'az' ? nameOf(a).localeCompare(nameOf(b)) : k === 'sales' ? sales(byId.get(b)) - sales(byId.get(a)) || pos.get(a) - pos.get(b) : rank(a) - rank(b) || pos.get(a) - pos.get(b)));
+        draw(); return;
+      }
+      const m = e.target.closest('[data-mv]'); if (!m) return;
+      const id = m.closest('.po-row').dataset.id, i = order.indexOf(id), j = i + +m.dataset.mv;
+      if (j < 0 || j >= order.length) return;
+      [order[i], order[j]] = [order[j], order[i]]; draw();
+      const btn = list.querySelector(`.po-row[data-id="${CSS.escape(id)}"] [data-mv="${m.dataset.mv}"]`); if (btn && !btn.disabled) btn.focus();
+    });
+    // drag by the handle (mouse and touch)
+    list.addEventListener('pointerdown', (e) => {
+      const hd = e.target.closest('.po-handle'); if (!hd) return;
+      e.preventDefault();
+      const row = hd.closest('.po-row'); row.classList.add('dragging');
+      const move = (ev) => {
+        const rows = [...list.children].filter((r) => r !== row);
+        const after = rows.find((r) => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+        if (after) list.insertBefore(row, after); else list.appendChild(row);
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        order = [...list.children].map((r) => r.dataset.id); draw();
+      };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    });
+    const ok = await U.modal({ title: '⇅ Arrange platforms', body, buttons: [{ label: 'Cancel', value: false }, { label: 'Save order', cls: 'btn-primary', value: true }] });
+    if (!ok) return;
+    const now = profiles(); const seen = new Set(order);
+    S().platformProfiles = [...order.map((id) => now.find((p) => p.id === id)).filter(Boolean), ...now.filter((p) => !seen.has(p.id))];
+    saveSettings(); populateFilters(); renderPlatforms();
+    U.toast('Platform order saved', 'ok');
+  }
   async function platformDialog(p) {
     const isNew = !p;
     const cur = p ? U.clone(p) : blankPlatform('', profiles().length);
@@ -2420,6 +2479,7 @@
   }
   function setupPlatforms() {
     $('#btnAddPlatform').onclick = () => platformDialog(null);
+    $('#btnPlatOrder').onclick = arrangePlatforms;
     $('#btnFeeCheck').onclick = feeUpdateDialog;
     $('#feeStrip').addEventListener('click', (e) => { if (e.target.closest('[data-fee-review]')) feeUpdateDialog(); });
     ['#pcPrice', '#pcCost', '#pcShip'].forEach((sel) => $(sel).addEventListener('input', renderFeeCalc));
@@ -3681,7 +3741,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.11.28c';
+  const APP_VERSION = '2026.11.28e';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;

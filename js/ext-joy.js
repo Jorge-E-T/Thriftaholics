@@ -289,9 +289,17 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.11.28e', d: 'Nov 28, 2026', items: [
+      ['⇅', 'Arrange your platforms', 'Platforms tab → ⇅ Arrange: drag or use the arrows, or pick My shops first, Most sales or A–Z. The order is used everywhere — Platforms, Cross-list and the menus.'],
+      ['🧩', 'Platform cards fixed', 'Sign in, Cross-list ✓ and Open site now wrap inside the card instead of spilling out.']
+    ] },
+    { v: '2026.11.28d', d: 'Nov 28, 2026', items: [
+      ['🗂️', 'Tidier Settings', 'Every Settings section is now a same-size tile with a one-line summary. Tap one to open it, tap its title again to close it, or use Open all. Your choice is remembered on this device.'],
+      ['🖼️', 'Logo area fixed', 'The logo buttons and previews now stay inside the Business box.']
+    ] },
     { v: '2026.11.28c', d: 'Nov 28, 2026', items: [
-      'Animated logo: upload a GIF (Settings → Upload logo, or click the logo in the top bar) and it plays in the top bar. Your PNG logo stays on labels, slips, invoices and reports.',
-      'The animation syncs to every device. “Stop animation” in Settings goes back to the still logo.',
+      ['🎞️', 'Animated logo', 'Upload a GIF (Settings → Upload logo, or click the logo in the top bar) and it plays in the top bar on every device. Your PNG logo stays on labels, slips, invoices and reports.'],
+      ['⏸️', 'Stop animation', '“Stop animation” in Settings goes back to the still logo. Phones set to Reduce motion show the still logo too.']
     ] },
     { v: '2026.11.28b', d: 'Nov 28, 2026', items: [
       ['🔑', 'Sign in buttons', 'Every site has a Sign in button (Platforms tab, Dashboard and Cross-list) and a note for the email you use there. Passwords stay with your phone’s password manager.'],
@@ -437,6 +445,8 @@
     const card = document.getElementById('setShowName'); if (!card || document.getElementById('btnWhatsNew')) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'btnWhatsNew'; b.className = 'btn btn-sm'; b.textContent = `🆕 What’s new (version ${T().APP_VERSION})`;
     b.addEventListener('click', () => whatsNew(CHANGES[3] ? CHANGES[3].v : null));
-    card.closest('.card').appendChild(b);
+    const head = document.querySelector('#view-settings .view-head');
+    b.className = 'btn btn-ghost';
+    if (head) { let box = head.querySelector('.set-head-btns'); if (!box) { box = document.createElement('div'); box.className = 'set-head-btns'; head.appendChild(box); } box.prepend(b); } else card.closest('.card').appendChild(b);
   }
 })();
