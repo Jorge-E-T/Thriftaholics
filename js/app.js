@@ -3741,7 +3741,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.11.28h';
+  const APP_VERSION = '2026.11.28i';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
@@ -3884,6 +3884,7 @@
   }
   function applySettingsToUI() {
     applyTheme();
+    paintHideSold(); paintGroupSku(); // remembered button states, painted once the settings are loaded
     if (ensurePlatformProfiles()) saveSettings();
     if (!S().colsV3) { S().hiddenCols = uniq([...(S().hiddenCols || []), 'minPrice', 'color', 'condition', 'material', 'measurements', 'weight', 'source', 'purchaseDate']); S().colsV3 = true; saveSettings(); }
     // Material (new field): column starts hidden (Columns → Material shows it), and listing descriptions get a Material line
@@ -4067,7 +4068,7 @@
     $('#tabInvCount').textContent = state.items.filter((i) => Calc.isAsset(i, '')).length;
     $('#tabSoldCount').textContent = state.items.filter(Calc.isSold).length;
   }
-  function renderAll() { populateFilters(); renderCounts(); renderView(currentView()); renderBanner(); }
+  function renderAll() { paintHideSold(); paintGroupSku(); populateFilters(); renderCounts(); renderView(currentView()); renderBanner(); }
 
   /* =========================================================
      LOCK / UNLOCK / AUTO-LOCK
