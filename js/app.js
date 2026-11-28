@@ -3741,7 +3741,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.11.28e';
+  const APP_VERSION = '2026.11.28f';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
@@ -3837,7 +3837,7 @@
     if (!file) return;
     const gif = isGif(file);
     if (!gif && file.type !== 'image/png' && !/\.png$/i.test(file.name)) { U.toast('Please choose a PNG or GIF file.', 'err'); return; }
-    if (gif && file.size > 300 * 1024) { U.toast(`That GIF is ${Math.round(file.size / 1024)} KB — please use one under 300 KB (smaller size or fewer frames) so it can sync to every device.`, 'err', { ms: 9000 }); return; }
+    if (gif && file.size > 400 * 1024) { U.toast(`That GIF is ${Math.round(file.size / 1024)} KB — please use one under 400 KB (smaller size or fewer frames) so it can sync to every device.`, 'err', { ms: 9000 }); return; }
     if (!gif && file.size > 1024 * 1024) { U.toast('Logo must be under 1 MB.', 'err'); return; }
     const dataURL = await U.readFile(file, 'dataURL');
     const img = new Image();

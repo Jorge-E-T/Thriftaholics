@@ -457,11 +457,15 @@
         async (l) => {
           if (l.anim && l.anim.length > 560000) { const { anim, animW, animH, animName, ...rest } = l; l = rest; }
           if (!l.dataURL || l.dataURL.length + (l.anim || '').length < 600000) return l.dataURL || l.anim ? l : null;
-          const s = await shrinkDataURL(l.dataURL, 1000).catch(() => null);
-          if (!s) return null;
-          const shrunk = { ...l, dataURL: s.url, width: s.w, height: s.h };
-          if (s.url.length + (l.anim || '').length < 640000) return shrunk;
-          if (l.anim) { const { anim, animW, animH, animName, ...still } = shrunk; if (still.dataURL.length < 640000) return still; }
+          let still = null;
+          for (const px of [1000, 700, 480]) {
+            const s = await shrinkDataURL(l.dataURL, px).catch(() => null);
+            if (!s) break;
+            const shrunk = { ...l, dataURL: s.url, width: s.w, height: s.h };
+            if (s.url.length + (l.anim || '').length < 640000) return shrunk;
+            if (!still && s.url.length < 640000) { const { anim, animW, animH, animName, ...st } = shrunk; still = st; }
+          }
+          if (still) return still;
           return null;
         });
       await blob('app', 'recovery', snap.questionAnswers, (q) => JSON.stringify(q), seen.blobs,

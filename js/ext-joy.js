@@ -289,6 +289,9 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.11.28f', d: 'Nov 28, 2026', items: [
+      ['🔍', 'Bigger animated logo', 'An animated logo now shows larger in the top bar, on computers and phones. Animated GIFs can be up to 400 KB.']
+    ] },
     { v: '2026.11.28e', d: 'Nov 28, 2026', items: [
       ['⇅', 'Arrange your platforms', 'Platforms tab → ⇅ Arrange: drag or use the arrows, or pick My shops first, Most sales or A–Z. The order is used everywhere — Platforms, Cross-list and the menus.'],
       ['🧩', 'Platform cards fixed', 'Sign in, Cross-list ✓ and Open site now wrap inside the card instead of spilling out.']
