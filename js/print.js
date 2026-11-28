@@ -151,13 +151,17 @@
     const fmt = ctx.settings.slipFormat || 'letter';
     const css = fmt === '4x6' ? '@page { size: 4in 6in; margin: 0.25in; } .slip { height: 5.5in; } .logo { height: 54pt; } .co { font-size: 20pt; }'
       : '@page { size: letter; margin: 0.6in; } .slip { min-height: 9.6in; } .logo { height: 70pt; } .co { font-size: 28pt; }';
+    const shopsOf = (it) => (ctx.shops ? ctx.shops(it.platform) : []);
+    const shopQR = (it) => shop || (shopsOf(it)[0] || {}).url || '';
+    const findMe = (it) => { const l = shopsOf(it); return l.length ? `<div class="findme"><b>Shop with me:</b> ${l.map((x) => `${esc(x.name)}${x.handle ? ' <span class="muted">' + esc(x.handle) + '</span>' : ''}`).join(' &nbsp;·&nbsp; ')}</div>` : ''; };
     const slip = (it) => `<section class="slip">
       <div class="top">${brand(ctx)}<div>${ctx.company ? `<div class="co script teal">${esc(ctx.company)}</div>` : ''}<div class="muted">${esc(shop.replace(/^https?:\/\//, ''))}</div></div><div class="ps">PACKING SLIP</div></div>
       <table class="meta"><tr><td><span>Order date</span>${esc(U.fmtDate(it.dateSold) || U.fmtDate(U.todayISO()))}</td><td><span>Sold on</span>${esc(ctx.platformLabel(it.platform) || '—')}</td><td><span>Item #</span>${esc(it.sku || it.id.slice(0, 6))}</td></tr></table>
       <table><tr><th>Item</th><th>Details</th><th class="n">Qty</th></tr>
         <tr><td><b>${esc(it.name)}</b></td><td>${[it.brand, it.size ? 'Size ' + it.size : '', it.color, it.condition].filter(Boolean).map(esc).join(' · ') || '—'}</td><td class="n">1</td></tr></table>
       <div class="thanks"><div class="script teal big">Thank you!</div><p>${esc(ctx.settings.thankYouMessage || 'Thank you for shopping secondhand with us. We hope you love it!')}</p></div>
-      ${shop ? `<div class="shop">${qr(shop, '0.9in')}<div><b>Shop more finds</b><br><span class="muted">${esc(shop.replace(/^https?:\/\//, ''))}</span>${ctx.settings.socialHandle ? `<br><span class="muted">${esc(ctx.settings.socialHandle)}</span>` : ''}</div></div>` : ''}
+      ${shopQR(it) ? `<div class="shop">${qr(shopQR(it), '0.9in')}<div><b>Shop more finds</b><br><span class="muted">${esc(shopQR(it).replace(/^https?:\/\//, ''))}</span>${ctx.settings.socialHandle ? `<br><span class="muted">${esc(ctx.settings.socialHandle)}</span>` : ''}</div></div>` : ''}
+      ${findMe(it)}
     </section>`;
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Packing slips</title><style>${brandCss} ${css}
       .slip { display: flex; flex-direction: column; gap: 14pt; page-break-after: always; break-after: page; }
@@ -166,19 +170,23 @@
       .meta td { border: 0; padding: 0 12pt 0 0; } .meta span { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .06em; color: #6b7672; font-weight: 700; }
       .thanks { margin-top: auto; text-align: center; background: #f6f1e7; border-radius: 10pt; padding: 12pt; } .big { font-size: 26pt; } .thanks p { margin: 4pt 0 0; }
       .shop { display: flex; align-items: center; gap: 10pt; justify-content: center; }
+      .findme { text-align: center; font-size: 9.5pt; }
     </style></head><body>${items.map(slip).join('')}</body></html>`;
     send(html, 'Packing slips', `${items.length} packing slip${items.length === 1 ? '' : 's'} — print, or choose “Save as PDF”.`);
   };
 
   Print.thankYou = (items, ctx) => {
     const shop = ctx.settings.shopUrl || '';
+    const shopsOf = (it) => (ctx.shops ? ctx.shops(it.platform) : []);
+    const shopQR = (it) => shop || (shopsOf(it)[0] || {}).url || '';
+    const findMe = (it) => { const l = shopsOf(it); return l.length ? `<p class="findme">Find me on ${l.map((x) => `${esc(x.name)}${x.handle ? ' ' + esc(x.handle) : ''}`).join(' · ')}</p>` : ''; };
     const list = items.length ? items : [{ name: '' }];
     const card = (it) => `<section class="card">
       <div class="l">${brand(ctx)}${ctx.company ? `<div class="co script teal">${esc(ctx.company)}</div>` : ''}</div>
       <div class="r"><div class="script teal big">Thank you!</div>
         ${it.name ? `<p class="for">for giving <b>${esc(it.name)}</b> a second home</p>` : ''}
         <p>${esc(ctx.settings.thankYouMessage || 'Thank you for shopping secondhand with us. We hope you love it!')}</p>
-        ${shop ? `<div class="shop">${qr(shop, '0.75in')}<div><b>Shop more finds</b><br><span class="muted">${esc(shop.replace(/^https?:\/\//, ''))}</span>${ctx.settings.socialHandle ? `<br><span class="muted">${esc(ctx.settings.socialHandle)}</span>` : ''}</div></div>` : ''}</div>
+        ${shopQR(it) ? `<div class="shop">${qr(shopQR(it), '0.75in')}<div><b>Shop more finds</b><br><span class="muted">${esc(shopQR(it).replace(/^https?:\/\//, ''))}</span>${ctx.settings.socialHandle ? `<br><span class="muted">${esc(ctx.settings.socialHandle)}</span>` : ''}</div></div>` : ''}${findMe(it)}</div>
     </section>`;
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Thank-you cards</title><style>${brandCss}
       @page { size: 6in 4in; margin: 0; }
@@ -188,6 +196,7 @@
       .r { padding: 0.35in 0.35in 0.3in; display: flex; flex-direction: column; gap: 6pt; background: #fffdf8; }
       .big { font-size: 30pt; line-height: 1.45; margin-bottom: 2pt; } .for { margin: 0; color: #56625e; } .r p { margin: 0; font-size: 10.5pt; }
       .shop { margin-top: auto; display: flex; gap: 10pt; align-items: center; font-size: 9pt; }
+      .r p.findme { font-size: 8.5pt; color: #56625e; margin-top: 2pt; }
     </style></head><body>${list.map(card).join('')}</body></html>`;
     send(html, 'Thank-you cards', 'Thank-you card ready — print on 4×6 card stock, or choose “Save as PDF”.');
   };

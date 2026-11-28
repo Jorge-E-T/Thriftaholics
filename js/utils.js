@@ -134,7 +134,7 @@
   });
 
   /* ---- marketplace links ---- */
-  const HOSTS = [['poshmark', 'poshmark'], ['posh.mk', 'poshmark'], ['depop', 'depop'], ['ebay', 'ebay'], ['ebay.us', 'ebay'], ['mercari', 'mercari'], ['facebook', 'facebook marketplace'], ['fb.com', 'facebook marketplace'], ['vinted', 'vinted'], ['etsy', 'etsy'], ['grailed', 'grailed'], ['therealreal', 'the realreal'], ['thredup', 'thredup'], ['tradesy', 'tradesy'], ['shopify', 'shopify'], ['whatnot', 'whatnot'], ['instagram', 'instagram'], ['amazon', 'amazon'], ['amzn', 'amazon'], ['tiktok', 'tiktok shop'], ['vestiairecollective', 'vestiaire collective'], ['stockx', 'stockx'], ['offerup', 'offerup'], ['goat.com', 'goat']];
+  const HOSTS = [['poshmark', 'poshmark'], ['posh.mk', 'poshmark'], ['depop', 'depop'], ['ebay', 'ebay'], ['ebay.us', 'ebay'], ['mercari', 'mercari'], ['facebook', 'facebook marketplace'], ['fb.com', 'facebook marketplace'], ['vinted', 'vinted'], ['etsy', 'etsy'], ['grailed', 'grailed'], ['therealreal', 'the realreal'], ['thredup', 'thredup'], ['tradesy', 'tradesy'], ['shopify', 'shopify'], ['whatnot', 'whatnot'], ['instagram', 'instagram'], ['amazon', 'amazon'], ['amzn', 'amazon'], ['tiktok', 'tiktok shop'], ['vestiairecollective', 'vestiaire collective'], ['stockx', 'stockx'], ['offerup', 'offerup'], ['goat.com', 'goat'], ['curtsyapp', 'curtsy'], ['heycurtsy', 'curtsy']];
   U.normUrl = (u) => {
     u = String(u || '').trim();
     if (!u) return '';

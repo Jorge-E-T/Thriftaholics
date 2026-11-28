@@ -218,7 +218,9 @@ function authorize() {
     function footer(page, pages) {
       setC('#e7dfcf', 'draw'); doc.setLineWidth(0.6); doc.line(M, H - 44, R, H - 44);
       const bits = [company(), s.shopUrl ? String(s.shopUrl).replace(/^https?:\/\/(www\.)?/, '') : '', s.socialHandle].filter(Boolean).join('   ·   ');
+      const findMe = X.shopsText ? X.shopsText(inv.platform || (inv.items && inv.items[0] && inv.items[0].platform)) : '';
       txt(bits, M, H - 28, { size: 8.5, color: MUTED });
+      if (findMe) txt('Shop with me: ' + findMe, M, H - 16, { size: 8, color: MUTED });
       txt(`Page ${page} of ${pages}`, R, H - 28, { size: 8.5, color: MUTED, align: 'right' });
     }
     header();
@@ -313,7 +315,7 @@ ${withLogo ? `<td width="64" style="vertical-align:middle"><img src="cid:logo" w
 <div style="padding:0 24px 8px"><table role="presentation" width="100%" style="border-collapse:collapse;font-size:14px">${rows}</table>
 <table role="presentation" width="100%" style="border-collapse:collapse;font-size:14px;margin-top:8px">${line('Subtotal', U.money(inv.subtotal))}${inv.discount ? line('Discount', '-' + U.money(inv.discount)) : ''}${line('Shipping', inv.shipping ? U.money(inv.shipping) : 'Free')}${inv.tax ? line('Sales tax', U.money(inv.tax)) : ''}
 <tr><td style="padding:10px 0 4px;font-weight:800;font-size:16px">Total paid</td><td style="padding:10px 0 4px;text-align:right;font-weight:800;font-size:16px;color:${GOLD}">${esc(U.money(inv.total))}</td></tr></table></div>
-<div style="padding:12px 24px 22px;color:${MUTED};font-size:12px">The PDF invoice is attached.${inv.paidVia ? ` Paid via ${esc(inv.paidVia)}.` : ''}${s.shopUrl ? `<br><a href="${esc(s.shopUrl)}" style="color:${TEAL};font-weight:700">Visit the shop</a>` : ''}${s.socialHandle ? ` · ${esc(s.socialHandle)}` : ''}</div>
+<div style="padding:12px 24px 22px;color:${MUTED};font-size:12px">The PDF invoice is attached.${inv.paidVia ? ` Paid via ${esc(inv.paidVia)}.` : ''}${s.shopUrl ? `<br><a href="${esc(s.shopUrl)}" style="color:${TEAL};font-weight:700">Visit the shop</a>` : ''}${s.socialHandle ? ` · ${esc(s.socialHandle)}` : ''}${X.shopsText && X.shopsText(inv.items && inv.items[0] && inv.items[0].platform) ? `<br>Shop with me: ${esc(X.shopsText(inv.items[0].platform))}` : ''}</div>
 </div></div>`;
   }
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });

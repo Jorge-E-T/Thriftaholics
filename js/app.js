@@ -889,7 +889,7 @@
       if (fs && (it.status || '').toLowerCase() !== fs.toLowerCase()) return false;
       if (fc && (it.category || '').toLowerCase() !== fc.toLowerCase()) return false;
       if (fp && ![it.platform, ...(it.listings || []).map((l) => l.platform)].some((x) => (x || '').toLowerCase() === fp.toLowerCase())) return false;
-      if (fa === 'dupsku') { if (!it.sku || !sameSku(it.sku, it.id).length) return false; } else if (fa && Calc.ageClass(it, S()) !== fa) return false;
+      if (fa === 'dupsku') { if (!it.sku || !sameSku(it.sku, it.id).length) return false; } else if (fa === 'nolink') { if (!(window.Ext && Ext.missingSites && Ext.missingSites(it).length)) return false; } else if (fa && Calc.ageClass(it, S()) !== fa) return false;
       if (skuT && !skuT(it.sku)) return false;
       if (q) {
         const hay = [it.name, it.sku, it.category, it.platform, it.status, it.notes, it.brand, it.size, it.color, it.location, it.source, ...(it.listings || []).flatMap((l) => [l.platform, l.url])].join(' ').toLowerCase();
@@ -1347,17 +1347,43 @@
     for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Calc.platformEstimate(p, m).payout >= target) hi = m; else lo = m; }
     return Math.ceil(hi);
   }
+  /* ---- per-site price rule: same price, + $x, or + x%, then optional rounding ---- */
+  const ruleOf = (p) => (p && p.priceRule && p.priceRule.mode && p.priceRule.mode !== 'none' ? p.priceRule : null);
+  function rulePrice(p, base) {
+    if (base == null || base === '' || isNaN(+base)) return base;
+    const r = ruleOf(p); let v = +base;
+    if (r) v = r.mode === 'pct' ? v * (1 + (+r.amount || 0) / 100) : v + (+r.amount || 0);
+    const rd = (r && r.round) || 'none';
+    if (rd === 'whole') v = Math.ceil(v - 0.0001);
+    else if (rd === '99') v = Math.ceil(v - 0.0001) - 0.01;
+    return U.round2(Math.max(0, v));
+  }
+  const ruleText = (p) => { const r = ruleOf(p); if (!r) return ''; const a = +r.amount || 0; return `${r.mode === 'pct' ? `+${a}%` : `+${U.money(a)}`}${r.round === 'whole' ? ', whole dollars' : r.round === '99' ? ', .99 endings' : ''}`; };
   function xlDraft(it, p) {
     const tpl = S().templates || {};
-    const baseTitle = fillTemplate(tpl.title || '{name}', it) || it.name || '';
-    let desc = fillTemplate(tpl.description || '', it) || it.name || '';
+    const baseTitle = fillTemplate((p.tplTitle || '').trim() || tpl.title || '{name}', it) || it.name || '';
+    let desc = fillTemplate((p.tplDesc || '').trim() || tpl.description || '', it) || it.name || '';
     if (p.noTitle && !desc.toLowerCase().startsWith(baseTitle.toLowerCase())) desc = `${baseTitle}\n\n${desc}`.trim();
+    if ((p.signOff || '').trim()) desc = `${desc}\n\n${p.signOff.trim()}`;
     const tags = hashtagsFor(it, +p.hashtags || 0);
     if (tags) desc = `${desc}\n\n${tags}`;
     if (p.descMax && desc.length > p.descMax) desc = desc.slice(0, p.descMax);
-    return { title: cutTo(baseTitle, p.titleMax), fullTitle: baseTitle, desc, price: it.sellingPrice ?? '' };
+    // an existing listing price on this site wins; otherwise the site's price rule
+    const L = (it.listings || []).find((l) => (l.platform || '').toLowerCase() === p.name.toLowerCase());
+    const price = L && L.price != null ? L.price : it.sellingPrice != null ? rulePrice(p, it.sellingPrice) : '';
+    return { title: cutTo(baseTitle, p.titleMax), fullTitle: baseTitle, desc, price: price ?? '' };
   }
-  const xlTargets = () => profiles().filter((p) => p.active !== false && !/^in person$/i.test(p.name));
+  /* Cross-list shows the sites switched on with “Show in Cross-list” (Platforms → Edit).
+     Until a site is switched on or off by hand, sites with a shop link count as on. If none are on, it shows every site. */
+  const hasShop = (p) => !!(String(p.shopUrl || '').trim() || String(p.handle || '').trim());
+  const inXl = (p) => (typeof p.xl === 'boolean' ? p.xl : hasShop(p));
+  const xlTargets = () => {
+    const all = profiles().filter((p) => p.active !== false && !/^in person$/i.test(p.name));
+    const mine = all.filter(inXl);
+    return mine.length ? mine : all;
+  };
+  /** the page where you sign in to this site */
+  const loginOf = (p) => { if (!p) return ''; const pre = presetFor(p.name); return U.normUrl(p.loginUrl || (pre && pre.loginUrl) || p.url || (pre && pre.url) || ''); };
   async function crossListDialog(items) {
     items = (items || []).filter(Boolean);
     if (!items.length) { U.toast('Select unsold items to cross-list'); return; }
@@ -1397,7 +1423,7 @@
         <ol class="xl-steps">
           <li><div class="xl-sh"><b>Save the photo</b><span class="muted small">Upload it on ${esc(p.name)}${/depop|poshmark/i.test(p.name) ? ' (square photos look best there)' : ''}.</span></div>
             <div class="xl-row">${photo ? `<button type="button" class="btn btn-sm" data-xa="dl">⬇ Save ${window.Ext && Ext.photoKeys && Ext.photoKeys(cur).length > 1 ? 'all ' + Ext.photoKeys(cur).length + ' photos' : 'photo'}</button>${navigator.canShare ? '<button type="button" class="btn btn-sm" data-xa="share">Share / save to Photos</button>' : ''}` : '<span class="muted small">No photo yet — add one from the item’s details, or use your phone’s photos directly.</span>'}</div></li>
-          <li><div class="xl-sh"><b>Open ${esc(p.name)}</b><span class="muted small">Starts a new listing in another tab — keep this window open.</span></div>
+          <li><div class="xl-sh"><b>Open ${esc(p.name)}</b><span class="muted small">Starts a new listing in another tab — keep this window open.${loginOf(p) ? ` Not signed in? <a href="${esc(loginOf(p))}" target="_blank" rel="noopener noreferrer">Sign in to ${esc(p.name)} ↗</a>${p.loginEmail ? ` (${esc(p.loginEmail)})` : ''}` : ''}</span></div>
             <div class="xl-row">${sell ? `<a class="btn btn-primary btn-sm" href="${esc(U.normUrl(sell))}" target="_blank" rel="noopener noreferrer" data-xa="open">Open ${esc(p.name)} “sell” page ↗</a>` : `<span class="muted small">No link saved for ${esc(p.name)} — add its “Sell an item” page in Platforms → Edit.</span>`}</div></li>
           <li><div class="xl-sh"><b>Copy &amp; paste the details</b><span class="muted small">Edit here first if you like — changes are just for this listing.</span></div>
             ${p.noTitle ? `<p class="xl-note">${esc(p.name)} has no title field, so the title is at the top of the description.</p>` : `
@@ -1406,7 +1432,7 @@
               ${p.titleMax && draft.fullTitle.length > p.titleMax ? `<span class="muted small">Shortened to fit ${esc(p.name)}’s ${p.titleMax}-character limit.</span>` : ''}</div>`}
             <div class="xl-field"><div class="xl-lab"><span>Description${+p.hashtags ? ` (with ${+p.hashtags} hashtags)` : ''}</span><span class="xl-cnt ${p.descMax && dLen > p.descMax ? 'over' : ''}">${dLen}${p.descMax ? ' / ' + p.descMax : ''}</span></div>
               <div class="xl-in"><textarea data-xf="desc" rows="6">${esc(draft.desc)}</textarea><button type="button" class="btn btn-sm" data-xc="desc">Copy</button></div></div>
-            <div class="xl-field"><div class="xl-lab"><span>Price on ${esc(p.name)}</span></div>
+            <div class="xl-field"><div class="xl-lab"><span>Price on ${esc(p.name)}</span>${ruleOf(p) ? `<span class="xl-rule" title="Set on the Platforms tab">rule: ${esc(ruleText(p))}</span>` : ''}</div>
               <div class="xl-in xl-price"><input data-xf="price" inputmode="decimal" value="${esc(draft.price)}"><button type="button" class="btn btn-sm" data-xc="price">Copy</button></div>
               <span class="small">You’d keep about <b>${U.money(est.payout)}</b> here (fees ${U.money(est.fees)}).${keep && keep !== +draft.price ? ` <button type="button" class="linklike" data-xa="keep" data-v="${keep}">Use ${U.money0(keep)} to keep ${U.money(cur.sellingPrice)} after fees</button>` : ''}</span></div>
             ${facts.length ? `<div class="xl-facts">${facts.map(([k, v]) => `<button type="button" class="xl-fact" data-xcopy="${esc(v)}" data-xname="${esc(k)}" title="Copy ${esc(k)}"><span>${esc(k)}</span>${esc(v)}</button>`).join('')}</div>` : ''}
@@ -1421,6 +1447,9 @@
       const url = root.querySelector('[data-xf="url"]').value.trim();
       const from = url ? U.platformFromUrl(url) : '';
       if (from && profileFor(from) && from.toLowerCase() !== p.name.toLowerCase()) {
+        // the link is from another of her sites — record it there instead of asking
+        const other = targets.find((x) => x.name.toLowerCase() === profileFor(from).name.toLowerCase());
+        if (other) { U.toast(`That link is from ${other.name} — saved it under ${other.name}`); pid = other.id; draft = { pid: other.id, ...xlDraft(cur, other) }; return markListed(); }
         root.querySelector('[data-xwarn]').textContent = `That link looks like ${platformLabel(from)}, not ${p.name}. Check it, or pick ${platformLabel(from)} above.`;
         return;
       }
@@ -1803,22 +1832,24 @@
   // US fee rules as published in Nov 2026 — every value is editable on the Platforms tab.
   const C = 'Nov 2026';
   const PLATFORM_PRESETS = {
-    poshmark: { name: 'Poshmark', color: '#8c2f39', url: 'https://poshmark.com', sellUrl: 'https://poshmark.com/create-listing', titleMax: 80,  feePct: 20, smallThreshold: 15, smallFlat: 2.95, shipPaidBy: 'buyer', shipCharge: 6.49, checked: C,
+    poshmark: { name: 'Poshmark', loginUrl: 'https://poshmark.com/login', color: '#8c2f39', url: 'https://poshmark.com', sellUrl: 'https://poshmark.com/create-listing', titleMax: 80,  feePct: 20, smallThreshold: 15, smallFlat: 2.95, shipPaidBy: 'buyer', shipCharge: 6.49, checked: C,
       notes: 'Flat $2.95 on sales under $15; 20% on $15 and up, on the sale price only. No separate processing fee. The buyer pays the prepaid USPS label ($6.49, up to 5 lb). You pay the upgrade for heavier boxes (+$5 for 5–10 lb, +$10 for 10–15 lb) and any shipping discount you offer — enter those under “My extra shipping cost”.' },
-    depop: { name: 'Depop', color: '#d1492e', url: 'https://www.depop.com', sellUrl: 'https://www.depop.com/products/create/', noTitle: true, descMax: 1000, hashtags: 5,  feePct: 0, procPct: 3.3, procFixed: 0.45, feeOnShipping: true, procOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    depop: { name: 'Depop', loginUrl: 'https://www.depop.com/login/', color: '#d1492e', url: 'https://www.depop.com', sellUrl: 'https://www.depop.com/products/create/', noTitle: true, descMax: 1000, hashtags: 5,  feePct: 0, procPct: 3.3, procFixed: 0.45, feeOnShipping: true, procOnShipping: true, shipPaidBy: 'buyer', checked: C,
       notes: 'US: no selling fee. Payment processing 3.3% + $0.45 on the full order (item + shipping + tax). Boosted listings cost 12% of a boosted sale — add it under Additional costs if you boost. Buyers pay a separate marketplace fee that doesn’t come out of your payout.' },
-    ebay: { name: 'eBay', color: '#3a6ea5', url: 'https://www.ebay.com', sellUrl: 'https://www.ebay.com/sl/sell', titleMax: 80,  feePct: 13.6, feeFixed: 0.40, smallThreshold: 10.01, smallFixed: 0.30, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    ebay: { name: 'eBay', loginUrl: 'https://signin.ebay.com/', color: '#3a6ea5', url: 'https://www.ebay.com', sellUrl: 'https://www.ebay.com/sl/sell', titleMax: 80,  feePct: 13.6, feeFixed: 0.40, smallThreshold: 10.01, smallFixed: 0.30, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
       notes: 'Most categories incl. clothing, shoes & accessories, no Store: 13.6% of the order total (item + shipping + tax) up to $7,500 (2.35% above), plus $0.40 per order ($0.30 on orders of $10 or less). Processing is included. Athletic sneakers $150+: 8% with no per-order fee. 250 free listings a month, then $0.35 each. Store plans and some categories differ.' },
-    mercari: { name: 'Mercari', color: '#7b4fa0', url: 'https://www.mercari.com', sellUrl: 'https://www.mercari.com/sell/', titleMax: 80,  feePct: 10, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    mercari: { name: 'Mercari', loginUrl: 'https://www.mercari.com/login/', color: '#7b4fa0', url: 'https://www.mercari.com', sellUrl: 'https://www.mercari.com/sell/', titleMax: 80,  feePct: 10, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
       notes: '10% selling fee on the item price + the shipping the buyer pays. No seller processing fee. Buyers pay a separate buyer-protection fee. Instant Pay cash-outs cost $3 (standard direct deposit is free).' },
-    'facebook marketplace': { name: 'Facebook Marketplace', color: '#1f6fd1', url: 'https://www.facebook.com/marketplace', sellUrl: 'https://www.facebook.com/marketplace/create/item',  feePct: 10, feeMin: 0.80, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    curtsy: { name: 'Curtsy', loginUrl: 'https://curtsyapp.com/login', color: '#d6457f', url: 'https://curtsyapp.com', sellUrl: 'https://curtsyapp.com', titleMax: 80, feePct: 20, smallThreshold: 15, smallFlat: 3, shipPaidBy: 'buyer', checked: C,
+      notes: '20% of the sale price, or a flat $3 on items under $15 (as published by third-party guides — Curtsy shows the exact fee when you post). Listings are made in the Curtsy phone app. The buyer usually pays shipping unless you turn on free shipping.' },
+    'facebook marketplace': { name: 'Facebook Marketplace', loginUrl: 'https://www.facebook.com/login', color: '#1f6fd1', url: 'https://www.facebook.com/marketplace', sellUrl: 'https://www.facebook.com/marketplace/create/item',  feePct: 10, feeMin: 0.80, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
       notes: 'Shipped (checkout) orders: 10% of the order total, minimum $0.80; processing is included. Local pickup paid in person is free — create a separate “Facebook local” platform with 0% if you sell both ways.' },
     vinted: { name: 'Vinted', color: '#1f7a5c', url: 'https://www.vinted.com', sellUrl: 'https://www.vinted.com/items/new',  feePct: 0, shipPaidBy: 'buyer', checked: C,
       notes: 'No seller fees in the US — you keep the full item price. The buyer pays the Vinted fee (about 5% + $0.70) and the shipping label. Optional Bumps / Closet spotlight are paid promotions.' },
     amazon: { name: 'Amazon', color: '#e88a00', url: 'https://sellercentral.amazon.com', feePct: 17, feeTiers: [{ max: 15, pct: 5 }, { max: 20, pct: 10 }], feeMin: 0.30, feeOnShipping: true, shipPaidBy: 'varies', checked: C,
       extras: [{ id: 'amz-indiv', label: 'Individual plan — per item sold', amount: 0.99, kind: 'order' }],
       notes: 'Clothing & Accessories referral fee: 5% if the total (item + shipping you charge) is $15 or less, 10% from $15 to $20, 17% above $20; $0.30 minimum. Processing is included. Individual plan: +$0.99 per item sold. Professional plan: $39.99/month instead — delete the $0.99 cost and add $39.99 per month. Most other categories are 15%. FBA fulfillment and storage fees are extra.' },
-    etsy: { name: 'Etsy', color: '#f1641e', url: 'https://www.etsy.com', sellUrl: 'https://www.etsy.com/your/shops/me/tools/listings/create', titleMax: 140,  feePct: 6.5, feeOnShipping: true, procPct: 3, procFixed: 0.25, procOnShipping: true, listingFee: 0.20, shipPaidBy: 'buyer', checked: C,
+    etsy: { name: 'Etsy', loginUrl: 'https://www.etsy.com/signin', color: '#f1641e', url: 'https://www.etsy.com', sellUrl: 'https://www.etsy.com/your/shops/me/tools/listings/create', titleMax: 140,  feePct: 6.5, feeOnShipping: true, procPct: 3, procFixed: 0.25, procOnShipping: true, listingFee: 0.20, shipPaidBy: 'buyer', checked: C,
       notes: 'US: $0.20 to list (renews every 4 months or when it sells), 6.5% transaction fee on item + shipping + gift wrap, and payment processing of 3% + $0.25 on the order total. Offsite Ads add 15% (12% if you sold $10k+ in the last year) on sales they bring in. Items must be vintage (20+ years), handmade or craft supplies.' },
     grailed: { name: 'Grailed', color: '#111111', url: 'https://www.grailed.com', sellUrl: 'https://www.grailed.com/sell',  feePct: 9, feeTiers: [{ max: 119.99, pct: 6 }], feeMin: 1.99, procPct: 3.49, procFixed: 0.49, procOnShipping: true, shipPaidBy: 'buyer', checked: C,
       notes: 'Commission: 6% (minimum $1.99) on sales under $120, 9% from $120 (since May 20, 2026). With a Grailed label the commission is on the item price only. Payment processing 3.49% + $0.49 on the total incl. shipping (4.99% + $0.49 for international buyers).' },
@@ -1852,7 +1883,8 @@
     return { id: U.uid(), name, color: PLAT_COLORS[i % PLAT_COLORS.length], active: true, url: '',
       feePct: 0, feeFixed: 0, feeMin: 0, feeTiers: [], smallThreshold: null, smallFlat: null, smallFixed: null, feeOnShipping: false,
       procPct: 0, procFixed: 0, procMin: 0, procOnShipping: false, listingFee: 0, extras: [], shipPaidBy: 'buyer', shipCharge: null, sellerShipCost: 0, notes: '', checked: '',
-      sellUrl: '', titleMax: null, descMax: null, hashtags: 0, noTitle: false };
+      sellUrl: '', titleMax: null, descMax: null, hashtags: 0, noTitle: false,
+      loginUrl: '', loginEmail: '', shopUrl: '', handle: '', priceRule: { mode: 'none', amount: 0, round: 'none' }, tplTitle: '', tplDesc: '', signOff: '' };
   }
   const profiles = () => (Array.isArray(S().platformProfiles) ? S().platformProfiles : (S().platformProfiles = []));
   const profileFor = (name) => { const k = String(name || '').trim().toLowerCase(); return k ? profiles().find((p) => p.name.toLowerCase() === k) || null : null; };
@@ -1870,15 +1902,17 @@
     if (Array.isArray(S().platformProfiles) && S().platformProfiles.length) return upgradePlatformPresets();
     const names = uniq([...(S().platforms || []), ...Object.keys(PLATFORM_PRESETS), ...state.items.map((i) => i.platform)].filter(Boolean).map((n) => n.toLowerCase()));
     S().platformProfiles = names.map((n, i) => { const pre = presetFor(n); return pre ? fromPreset(pre, i) : blankPlatform(titleCase(n), i); });
-    S().platformPresetsV = 3;
+    S().platformPresetsV = 4;
     return true;
   }
   /** One-time upgrade for existing data: add the new default platforms and refresh fee facts
       on the original presets you never edited. Anything you changed yourself is left alone. */
   function upgradePlatformPresets() {
     const v = S().platformPresetsV || 1;
-    if (v >= 3) return false;
-    if (v === 2) { upgradeCrossListFields(); S().platformPresetsV = 3; return true; }
+    if (v >= 4) return false;
+    const addMissing = () => { const ps0 = profiles(); Object.values(PLATFORM_PRESETS).forEach((pre) => { if (!ps0.some((p) => p.name.toLowerCase() === pre.name.toLowerCase())) ps0.push(fromPreset(pre, ps0.length)); }); };
+    if (v === 3) { addMissing(); S().platformPresetsV = 4; return true; }   // v4: Curtsy joined the built-in platforms
+    if (v === 2) { upgradeCrossListFields(); addMissing(); S().platformPresetsV = 4; return true; }
     const ps = profiles();
     const same = (a, b) => (+a || 0) === (+b || 0);
     ps.forEach((p) => {
@@ -1892,7 +1926,7 @@
     });
     Object.values(PLATFORM_PRESETS).forEach((pre) => { if (!ps.some((p) => p.name.toLowerCase() === pre.name.toLowerCase())) ps.push(fromPreset(pre, ps.length)); });
     upgradeCrossListFields();
-    S().platformPresetsV = 3;
+    S().platformPresetsV = 4;
     return true;
   }
   /** v3: cross-listing details (sell page, title limit…) and a record of the published fees each platform started from. */
@@ -2086,6 +2120,7 @@
       const n = rows.filter((r) => r.platform.trim() || r.url.trim()).length;
       container.innerHTML = `<div class="lst-box">
         <div class="lst-head"><b>Where it’s listed</b><span class="lst-count ${n ? 'on' : ''}">${n ? `Listed on ${n} site${n === 1 ? '' : 's'}` : 'Not listed yet'}</span></div>
+        <div class="lst-paste"><input class="lst-paste-in" inputmode="url" placeholder="📋 Paste a listing link from any site — it’s added to the right site automatically" aria-label="Paste a listing link"></div>
         <p class="muted small lst-help">Add each site this item is posted on with “+ Add another site” or a Quick add button. Give a site its own <b>price</b> if it’s listed for a different amount there — leave it blank to use the main price. Paste a listing link and the site name is filled in for you.</p>
         ${rows.map((r, i) => `<div class="lst-row" data-i="${i}">
           <span class="lst-num" style="--pc:${esc(platformColor(r.platform))}">${i + 1}</span>
@@ -2103,6 +2138,21 @@
       if (focusLast) { const sel = container.querySelectorAll(focusLast); sel[sel.length - 1]?.focus(); }
     };
     container.addEventListener('input', (e) => {
+      if (e.target.classList.contains('lst-paste-in')) {
+        const box = e.target; clearTimeout(box._t);
+        box._t = setTimeout(() => {
+          const url = box.value.trim(); if (!/^(https?:\/\/)?[\w-]+(\.[\w-]+)+\//i.test(url)) return;
+          const g = U.platformFromUrl(url); const label = g ? platformLabel(g) : '';
+          const clean = U.normUrl(url);
+          if (rows.some((r) => r.url && U.normUrl(r.url).replace(/\/$/, '') === clean.replace(/\/$/, ''))) { U.toast('That link is already here'); box.value = ''; return; }
+          let r = label && rows.find((x) => x.platform.toLowerCase() === label.toLowerCase() && !x.url.trim());
+          if (r) r.url = clean;
+          else { r = { platform: label, url: clean, status: 'active', statusDate: U.todayISO(), price: '' }; rows.push(r); }
+          box.value = ''; draw(); if (opts.onChange) opts.onChange();
+          U.toast(label ? `Added the ${label} link` : 'Link added — pick which site it is', 'ok');
+        }, 150);
+        return;
+      }
       const row = e.target.closest('.lst-row'); if (!row) return;
       const r = rows[+row.dataset.i];
       if (e.target.classList.contains('lst-p')) r.platform = e.target.value;
@@ -2182,13 +2232,14 @@
       const e40 = Calc.platformEstimate(p, 40);
       const monthly = e40.monthly;
       return `<div class="plat-card ${p.active === false ? 'inactive' : ''}" style="--pc:${esc(p.color)}" data-pid="${esc(p.id)}">
-        <div class="plat-head"><span class="plat-dot"></span><h3>${esc(p.name)}</h3>${p.active === false ? '<span class="badge b-other">Hidden</span>' : ''}<span class="spacer"></span>${p.url ? `<a class="linklike" href="${esc(U.normUrl(p.url))}" target="_blank" rel="noopener noreferrer">Open site ↗</a>` : ''}</div>
+        <div class="plat-head"><span class="plat-dot"></span><h3>${esc(p.name)}</h3>${p.active === false ? '<span class="badge b-other">Hidden</span>' : ''}${p.shopUrl ? `<a class="plat-shop" href="${esc(U.normUrl(p.shopUrl))}" target="_blank" rel="noopener noreferrer" title="Open my ${esc(p.name)} shop">🏪 ${esc(p.handle || 'My shop')}</a>` : ''}${loginOf(p) ? `<a class="plat-signin" href="${esc(loginOf(p))}" target="_blank" rel="noopener noreferrer" title="Sign in to ${esc(p.name)}${p.loginEmail ? ' as ' + esc(p.loginEmail) : ''}">🔑 Sign in</a>` : ''}${inXl(p) && profiles().some(inXl) ? '<span class="plat-xl" title="Shows in Cross-list">Cross-list ✓</span>' : ''}<span class="spacer"></span>${p.url ? `<a class="linklike" href="${esc(U.normUrl(p.url))}" target="_blank" rel="noopener noreferrer">Open site ↗</a>` : ''}</div>
         <dl class="plat-dl">
           <dt>Selling fee</dt><dd>${esc(feeSummary(p))}</dd>
           <dt>Processing</dt><dd>${nz(p.procPct) || nz(p.procFixed) ? `${nz(p.procPct)}%${nz(p.procFixed) ? ' + ' + U.money(nz(p.procFixed)) : ''}${nz(p.procMin) ? ', min ' + U.money(p.procMin) : ''}${procOnShip(p) ? ' (incl. shipping)' : ''}` : '<span class="muted">Included / none</span>'}</dd>
           ${nz(p.listingFee) ? `<dt>Listing fee</dt><dd>${U.money(p.listingFee)} per listing</dd>` : ''}
           <dt>Shipping</dt><dd>${esc(shipSummary(p))}</dd>
           ${(p.extras || []).length ? `<dt>Additional</dt><dd>${p.extras.map((x) => `${esc(x.label || 'Cost')}: ${x.kind === 'pct' ? nz(x.amount) + '% of sale' : U.money(x.amount) + (x.kind === 'month' ? ' / month' : ' / sale')}`).join('<br>')}</dd>` : ''}
+          ${ruleOf(p) ? `<dt>My price here</dt><dd>${esc(ruleText(p))} (a $40 item → ${U.money(rulePrice(p, 40))})</dd>` : ''}
           <dt>On a $40 sale</dt><dd>fees <b>${U.money(e40.fees)}</b> · you get <b>${U.money(e40.payout)}</b>${e40.sellerShip ? ` · minus ${U.money(e40.sellerShip)} shipping` : ''}</dd>
           ${monthly ? `<dt>Monthly</dt><dd>${U.money(monthly)} (record it under Expenses)</dd>` : ''}
         </dl>
@@ -2229,8 +2280,17 @@
           <label class="field"><span>Color</span><input type="color" name="color" value="${esc(cur.color)}" style="height:38px;width:58px;padding:3px"></label>
           <label class="check" style="margin-top:22px"><input type="checkbox" name="active" ${cur.active !== false ? 'checked' : ''}> Show in lists &amp; calculator</label>
         </div>
-        <label class="field span-2"><span>Website / your shop link</span><input name="url" value="${esc(cur.url)}" placeholder="https://…"></label>
+        <label class="field span-2"><span>Website</span><input name="url" value="${esc(cur.url)}" placeholder="https://…"></label>
       </div>
+      <h4 class="sec">My shop on this site</h4>
+      <div class="form-grid">
+        <label class="field"><span>My shop / closet link</span><input name="shopUrl" value="${esc(cur.shopUrl || '')}" placeholder="e.g. https://poshmark.com/closet/yourname"></label>
+        <label class="field"><span>Username</span><input name="handle" value="${esc(cur.handle || '')}" placeholder="e.g. @yourname" autocapitalize="off"></label>
+        <label class="field"><span>Sign-in page</span><input name="loginUrl" value="${esc(cur.loginUrl || '')}" placeholder="${esc(loginOf({ ...cur, loginUrl: '' }) || 'https://…/login')}"></label>
+        <label class="field"><span>Account email (a note for you)</span><input name="loginEmail" type="email" value="${esc(cur.loginEmail || '')}" placeholder="the email you sign in with" autocomplete="off"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="xl" ${(isNew ? !profiles().some(inXl) : xlTargets().some((x) => x.id === cur.id)) ? 'checked' : ''}> Show this site in Cross-list</label>
+      <p class="muted small">Used for “Find in my shop”, the Open-my-shop and Sign in buttons, and the “Shop with me” line on packing slips and thank-you cards. Passwords aren’t stored here — let your phone or browser remember them.</p>
       <h4 class="sec">Selling fee</h4>
       <div class="form-grid g3">
         <label class="field"><span>Percentage (%)</span><input name="feePct" inputmode="decimal" value="${v(cur.feePct)}"></label>
@@ -2268,6 +2328,18 @@
         <label class="field"><span>Hashtags to add</span><input name="hashtags" inputmode="numeric" value="${cur.hashtags || ''}" placeholder="0"></label>
       </div>
       <label class="check"><input type="checkbox" name="noTitle" ${cur.noTitle ? 'checked' : ''}> This site has no title field — put the title at the top of the description</label>
+      <h4 class="sec">Listing defaults for this site</h4>
+      <div class="form-grid g3">
+        <label class="field"><span>Price here</span><select name="prMode"><option value="none" ${!ruleOf(cur) ? 'selected' : ''}>Same as the item price</option><option value="add" ${ruleOf(cur) && cur.priceRule.mode === 'add' ? 'selected' : ''}>Add a dollar amount</option><option value="pct" ${ruleOf(cur) && cur.priceRule.mode === 'pct' ? 'selected' : ''}>Add a percentage</option></select></label>
+        <label class="field"><span>Amount ($ or %)</span><input name="prAmount" inputmode="decimal" value="${ruleOf(cur) ? esc(cur.priceRule.amount) : ''}" placeholder="e.g. 3 or 10"></label>
+        <label class="field"><span>Round to</span><select name="prRound">${[['none', 'Leave the cents'], ['whole', 'Whole dollars (up)'], ['99', '.99 endings']].map(([k, l]) => `<option value="${k}" ${((cur.priceRule || {}).round || 'none') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      </div>
+      <p class="muted small" data-prex></p>
+      <div class="form-grid">
+        <label class="field span-2"><span>Title style for this site (optional)</span><input name="tplTitle" value="${esc(cur.tplTitle || '')}" placeholder="Blank = the main title template, e.g. {brand} {name} Size {size}"></label>
+        <label class="field span-2"><span>Description style for this site (optional)</span><textarea name="tplDesc" rows="3" placeholder="Blank = the main description template. Placeholders like {brand} {size} {condition} work here too.">${esc(cur.tplDesc || '')}</textarea></label>
+        <label class="field span-2"><span>Sign-off added to the end of the description</span><input name="signOff" value="${esc(cur.signOff || '')}" placeholder="e.g. Bundle 2+ items and save! Offers welcome 💕"></label>
+      </div>
       <h4 class="sec">Notes</h4>
       <div class="form-grid">
         <label class="field span-2"><span>Notes</span><textarea name="notes" rows="3">${esc(cur.notes)}</textarea></label>
@@ -2298,12 +2370,17 @@
       extras: extras.filter((x) => (x.label || '').trim() || hasVal(x.amount)).map((x) => ({ id: x.id || U.uid(), label: (x.label || '').trim(), amount: U.num(x.amount) ?? 0, kind: x.kind || 'order' })),
       notes: f('notes').value.trim(), checked: f('checked').value.trim(),
       sellUrl: f('sellUrl').value.trim() ? U.normUrl(f('sellUrl').value) : '', titleMax: numOr('titleMax', null) || null, descMax: numOr('descMax', null) || null,
-      hashtags: Math.max(0, Math.min(30, Math.round(numOr('hashtags', 0)))), noTitle: f('noTitle').checked
+      hashtags: Math.max(0, Math.min(30, Math.round(numOr('hashtags', 0)))), noTitle: f('noTitle').checked,
+      shopUrl: f('shopUrl').value.trim() ? U.normUrl(f('shopUrl').value) : '', handle: f('handle').value.trim(),
+      loginUrl: f('loginUrl').value.trim() ? U.normUrl(f('loginUrl').value) : '', loginEmail: f('loginEmail').value.trim(), xl: f('xl').checked,
+      priceRule: { mode: f('prMode').value, amount: numOr('prAmount', 0), round: f('prRound').value },
+      tplTitle: f('tplTitle').value.trim(), tplDesc: f('tplDesc').value.trim(), signOff: f('signOff').value.trim()
     });
     const example = () => {
       const p2 = read();
       const ex = [15, 40, 100].map((pr) => { const e = Calc.platformEstimate(p2, pr); return `<div>On ${U.money0(pr)}<b>${U.money(e.payout)}</b><span class="muted small">fees ${U.money(e.fees)} (${U.pct(e.rate)})</span></div>`; }).join('');
       body.querySelector('[data-example]').innerHTML = ex;
+      const pe = body.querySelector('[data-prex]'); if (pe) pe.textContent = ruleOf(p2) || (p2.priceRule && p2.priceRule.round !== 'none') ? `Example: a $20 item would be listed here for ${U.money(rulePrice(p2, 20))}; $34.50 → ${U.money(rulePrice(p2, 34.5))}.` : 'Cross-list fills in the item’s own price here.';
     };
     body.addEventListener('input', example); body.addEventListener('change', example); example();
     const res = await U.modal({
@@ -2322,6 +2399,8 @@
     });
     if (!res) return;
     const list = profiles();
+    // first time a site is switched on/off by hand: keep every site that Cross-list shows right now
+    if (!list.some((x) => typeof x.xl === 'boolean')) { const shownNow = new Set(xlTargets().map((x) => x.id)); list.forEach((x) => { if (x.id !== res.id) x.xl = shownNow.has(x.id); }); }
     const idx = list.findIndex((x) => x.id === res.id);
     if (idx >= 0) {
       const oldKey = list[idx].name.toLowerCase(), newKey = res.name.toLowerCase();
@@ -2562,7 +2641,7 @@
      ========================================================= */
   const logoURL = () => (state.logo && state.logo.dataURL) || '';
   const labelCtx = () => ({ format: S().labelFormat || 'avery5160', money: U.money, platformLabel, logo: logoURL(), company: (S().companyName ?? '').trim() });
-  const printCtx = () => ({ items: state.items, expenses: state.expenses, mileage: state.mileage, settings: S(), platformLabel, logo: logoURL(), company: (S().companyName ?? '').trim() });
+  const printCtx = () => ({ items: state.items, expenses: state.expenses, mileage: state.mileage, settings: S(), platformLabel, logo: logoURL(), company: (S().companyName ?? '').trim(), shops: (first) => (window.Ext && Ext.shopList ? Ext.shopList(first) : []) });
   function openItemFromCode(text) {
     { const m = /#bin=([^&\s]+)/.exec(String(text || '')); if (m && window.Ext && Ext.openBin) { Ext.openBin(decodeURIComponent(m[1])); return; } }
     const q = Labels.parse(text);
@@ -3298,7 +3377,7 @@
   /* A listing-update file only adds listing links and per-site prices to existing items — nothing else
      about the items changes, so edits made since (SKUs, names, notes…) are safe. It saves like a normal
      edit, so it syncs to the other phone and can be undone. Entry: { id, listings: [{platform, url, status, price, statusDate}] } */
-  async function applyListingPatch(patch, note) {
+  async function applyListingPatch(patch, note, shops = []) {
     const changes = []; const perPlat = {}; let missing = 0, linksAdded = 0, pricesSet = 0, already = 0;
     for (const p of patch) {
       const cur = p && findItem(p.id); if (!cur) { missing++; continue; }
@@ -3321,6 +3400,22 @@
       if (touched) changes.push({ id: it.id, after: it });
     }
     const sites = Object.entries(perPlat).map(([k, n]) => `${n} ${esc(platformLabel(k))}`).join(', ');
+    // shop links for each platform (the seller's own shop + username)
+    const shopSet = (shops || []).filter((x) => x && x.platform && (x.shopUrl || x.handle));
+    if (shopSet.length && !changes.length) {
+      const ok = await U.confirm('Add your shop links', `${note ? `${esc(note)}<br><br>` : ''}This saves your shop link and username for <b>${shopSet.map((x) => esc(platformLabel(x.platform))).join(', ')}</b> on the Platforms tab. Nothing else changes.`, 'Save shop links');
+      if (!ok) return;
+      for (const x of shopSet) {
+        let p = profileFor(x.platform) || profileFor(platformLabel(x.platform));
+        if (!p) { const pre = presetFor(x.platform); p = pre ? fromPreset(pre, profiles().length) : blankPlatform(titleCase(x.platform), profiles().length); profiles().push(p); }
+        if (x.shopUrl) p.shopUrl = U.normUrl(x.shopUrl);
+        if (x.handle) p.handle = String(x.handle).trim();
+        p.active = p.active !== false ? true : p.active;
+      }
+      saveSettings(); populateFilters(); if (currentView() === 'platforms') renderPlatforms(); renderAll();
+      U.toast(`Saved your shop links for ${shopSet.length} site${shopSet.length === 1 ? '' : 's'}`, 'ok');
+      return;
+    }
     if (!changes.length) { U.toast(`Nothing to update — ${already ? 'all those links are already there' : 'no matching items found'}.`); return; }
     const ok = await U.confirm('Add listing links',
       `${note ? `${esc(note)}<br><br>` : ''}This adds <b>${linksAdded}</b> listing links${sites ? ` (${sites})` : ''}${pricesSet ? ` and updates <b>${pricesSet}</b> site prices` : ''} on <b>${changes.length}</b> items.<br><br>Nothing else about the items changes.${missing ? ` ${missing} items in the file aren’t in this inventory and will be skipped.` : ''}`,
@@ -3359,7 +3454,7 @@
       else if (obj.data) data = obj.data;
       else if (obj.items) data = obj;
       else throw new Error('Unrecognized backup format');
-      if (Array.isArray(data.listingPatch)) { await applyListingPatch(data.listingPatch, data.note); return; }
+      if (Array.isArray(data.listingPatch) || Array.isArray(data.platformShops)) { await applyListingPatch(data.listingPatch || [], data.note, data.platformShops || []); return; }
       const items = (data.items || []).map(normalizeItem);
       const expenses = (data.expenses || []).map(normalizeExpense);
       const choice = await U.modal({
@@ -3586,7 +3681,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.11.27n';
+  const APP_VERSION = '2026.11.28c';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
@@ -3677,26 +3772,41 @@
   /* =========================================================
      LOGO
      ========================================================= */
+  const isGif = (f) => f && (f.type === 'image/gif' || /\.gif$/i.test(f.name));
   async function uploadLogo(file) {
     if (!file) return;
-    if (file.type !== 'image/png' && !/\.png$/i.test(file.name)) { U.toast('Please choose a PNG file.', 'err'); return; }
-    if (file.size > 1024 * 1024) { U.toast('Logo must be under 1 MB.', 'err'); return; }
+    const gif = isGif(file);
+    if (!gif && file.type !== 'image/png' && !/\.png$/i.test(file.name)) { U.toast('Please choose a PNG or GIF file.', 'err'); return; }
+    if (gif && file.size > 300 * 1024) { U.toast(`That GIF is ${Math.round(file.size / 1024)} KB — please use one under 300 KB (smaller size or fewer frames) so it can sync to every device.`, 'err', { ms: 9000 }); return; }
+    if (!gif && file.size > 1024 * 1024) { U.toast('Logo must be under 1 MB.', 'err'); return; }
     const dataURL = await U.readFile(file, 'dataURL');
     const img = new Image();
     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataURL; }).catch(() => null);
-    if (!img.naturalWidth) { U.toast('That PNG could not be read.', 'err'); return; }
-    state.logo = { dataURL, width: img.naturalWidth, height: img.naturalHeight, name: file.name };
+    if (!img.naturalWidth) { U.toast(`That ${gif ? 'GIF' : 'PNG'} could not be read.`, 'err'); return; }
+    const cur = state.logo || {};
+    state.logo = gif
+      ? { ...cur, dataURL: cur.dataURL || '', anim: dataURL, animW: img.naturalWidth, animH: img.naturalHeight, animName: file.name }
+      : { ...cur, dataURL, width: img.naturalWidth, height: img.naturalHeight, name: file.name };
     persist(() => Store.putVault('logo', state.logo));
     renderLogo(); if (window.Sync) Sync.changed();
-    U.toast('Logo saved', 'ok');
+    U.toast(gif ? (cur.dataURL ? 'Animated logo saved for the top bar — your PNG logo stays on labels, slips and invoices.' : 'Animated logo saved for the top bar. Tip: also upload a PNG logo for labels, slips and invoices.') : 'Logo saved', 'ok', { ms: 6000 });
   }
+  const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) { return false; } };
   function renderLogo() {
-    const has = !!(state.logo && state.logo.dataURL);
+    const L = state.logo || {};
+    const anim = L.anim && !(reduceMotion() && L.dataURL) ? L.anim : '';
+    const top = anim || L.dataURL || '';
+    const has = !!top;
     $('#logoImg').classList.toggle('hidden', !has);
+    $('#logoImg').classList.toggle('is-anim', !!anim);
     $('#logoPh').classList.toggle('hidden', has);
     $('#logoSlot').classList.toggle('has-logo', has);
-    if (has) $('#logoImg').src = state.logo.dataURL; else $('#logoImg').removeAttribute('src');
-    $('#logoPreview').innerHTML = has ? `<img src="${state.logo.dataURL}" alt="Logo preview">` : '<span class="muted small">No logo</span>';
+    if (has) $('#logoImg').src = top; else $('#logoImg').removeAttribute('src');
+    const prev = [L.dataURL ? `<figure><img src="${L.dataURL}" alt="Logo preview"><figcaption class="muted small">Logo (prints)</figcaption></figure>` : '',
+      L.anim ? `<figure><img src="${L.anim}" alt="Animated logo preview" class="is-anim"><figcaption class="muted small">Top bar (animated)</figcaption></figure>` : ''].join('');
+    $('#logoPreview').innerHTML = prev || '<span class="muted small">No logo</span>';
+    $('#logoPreview').classList.toggle('two', !!(L.dataURL && L.anim));
+    const ar = $('#btnAnimRemove'); if (ar) ar.classList.toggle('hidden', !L.anim);
   }
 
   /* =========================================================
@@ -3799,12 +3909,20 @@
 
     $('#logoSlot').onclick = () => $('#logoInput').click();
     attachDropZone($('#logoSlot'), async (f) => {
-      if (state.logo && !(await U.confirm('Replace logo?', '<p>Use the image you dropped as your new logo? The current logo will be replaced.</p>', 'Replace logo'))) return;
+      const L0 = state.logo || {}, g = isGif(f);
+      if ((g ? L0.anim : L0.dataURL) && !(await U.confirm('Replace logo?', g ? '<p>Use this GIF as your new animated top bar logo? The current animation will be replaced.</p>' : '<p>Use the image you dropped as your new logo? The current logo will be replaced.</p>', 'Replace logo'))) return;
       uploadLogo(f);
     });
     $('#btnLogoUpload').onclick = () => $('#logoInput').click();
     $('#logoInput').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; uploadLogo(f); };
     $('#btnLogoRemove').onclick = () => { state.logo = null; persist(() => Store.putVault('logo', null)); renderLogo(); if (window.Sync) Sync.changed(); };
+    $('#btnAnimRemove').onclick = () => {
+      if (!state.logo) return;
+      const { anim, animW, animH, animName, ...rest } = state.logo;
+      state.logo = rest.dataURL ? rest : null;
+      persist(() => Store.putVault('logo', state.logo)); renderLogo(); if (window.Sync) Sync.changed(); U.toast('Animation removed', 'ok');
+    };
+    try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', renderLogo); } catch (_) {}
 
     $('#btnChangePass').onclick = changePassword;
     $('#btnRecNew').onclick = () => setupRecoveryFromSettings();
@@ -4216,7 +4334,7 @@
 
     /* ---------- internal API for the add-on modules (js/ext-*.js) ---------- */
     window.TA = {
-      holdLock,
+      holdLock, rulePrice, ruleText, xlTargets, loginOf, inXl,
       state, S, saveSettings, commit, findItem, renderAll, renderView, currentView, showView, profiles, profileFor, platformLabel, platformColor,
       esc, uniq, uniqVals, statusBadge, thumbOf, skuQuery, setPhoto, removePhoto, refreshPhotoRow, itemDialog, openItemSheet, markSoldDialog, persist, myName, addActivity,
       flashRow, saving, ICON, allPlatforms, allCats, normalizeItem, normalizeTrip, blankItem, nextSku, copyText, labelCtx, printCtx, kpi, timeAgo, crossListDialog,

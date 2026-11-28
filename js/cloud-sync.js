@@ -452,12 +452,17 @@
           async (v) => { if (v) apply.photos.put.push({ id, ...v }); else apply.photos.del.push(id); },
           async (p) => p);
       }
-      await blob('app', 'logo', snap.logo, (l) => l.dataURL, seen.blobs,
+      await blob('app', 'logo', snap.logo, (l) => (l.dataURL || '') + (l.anim || ''), seen.blobs,
         async (v) => { apply.logo = v; },
         async (l) => {
-          if (l.dataURL.length < 600000) return l;
+          if (l.anim && l.anim.length > 560000) { const { anim, animW, animH, animName, ...rest } = l; l = rest; }
+          if (!l.dataURL || l.dataURL.length + (l.anim || '').length < 600000) return l.dataURL || l.anim ? l : null;
           const s = await shrinkDataURL(l.dataURL, 1000).catch(() => null);
-          return s && s.url.length < 800000 ? { ...l, dataURL: s.url, width: s.w, height: s.h } : null;
+          if (!s) return null;
+          const shrunk = { ...l, dataURL: s.url, width: s.w, height: s.h };
+          if (s.url.length + (l.anim || '').length < 640000) return shrunk;
+          if (l.anim) { const { anim, animW, animH, animName, ...still } = shrunk; if (still.dataURL.length < 640000) return still; }
+          return null;
         });
       await blob('app', 'recovery', snap.questionAnswers, (q) => JSON.stringify(q), seen.blobs,
         async (v) => { if (v) apply.recovery = v; },
@@ -533,7 +538,7 @@
       const seen = loadSeen(); seen.photos = {}; seen.blobs = {};
       for (const [id, p] of Object.entries(snap.photos || {})) { const d = await encDoc(p, Date.now(), { h: hash(p.thumb) }); if (JSON.stringify(d).length < MAX_DOC) { ops.push({ coll: 'photos', id, data: d }); seen.photos[id] = { l: d.h, c: d.h }; } }
       for (const [id, C] of Object.entries(mirror.photos)) if (!(snap.photos || {})[id] && C) ops.push({ coll: 'photos', id, data: null });
-      if (snap.logo && mirror.app.logo && !mirror.app.logo.d) { const d = await encDoc(snap.logo, Date.now(), { h: hash(snap.logo.dataURL) }); if (JSON.stringify(d).length < MAX_DOC) { ops.push({ coll: 'app', id: 'logo', data: d }); seen.blobs.logo = { l: d.h, c: d.h }; } }
+      if (snap.logo && mirror.app.logo && !mirror.app.logo.d) { const d = await encDoc(snap.logo, Date.now(), { h: hash((snap.logo.dataURL || '') + (snap.logo.anim || '')) }); if (JSON.stringify(d).length < MAX_DOC) { ops.push({ coll: 'app', id: 'logo', data: d }); seen.blobs.logo = { l: d.h, c: d.h }; } }
       if (snap.questionAnswers) { const d = await encDoc(snap.questionAnswers, Date.now(), { h: hash(JSON.stringify(snap.questionAnswers)) }); ops.push({ coll: 'app', id: 'recovery', data: d }); seen.blobs.recovery = { l: d.h, c: d.h }; }
       ops.push({ coll: 'app', id: 'crypto', data: { v: 1, salt: k.salt, it: k.iterations, k: keyId, check: { iv: check.iv, ct: check.data }, u: Date.now() } });
       saveSeen(seen);

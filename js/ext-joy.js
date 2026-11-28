@@ -289,6 +289,21 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.11.28c', d: 'Nov 28, 2026', items: [
+      'Animated logo: upload a GIF (Settings → Upload logo, or click the logo in the top bar) and it plays in the top bar. Your PNG logo stays on labels, slips, invoices and reports.',
+      'The animation syncs to every device. “Stop animation” in Settings goes back to the still logo.',
+    ] },
+    { v: '2026.11.28b', d: 'Nov 28, 2026', items: [
+      ['🔑', 'Sign in buttons', 'Every site has a Sign in button (Platforms tab, Dashboard and Cross-list) and a note for the email you use there. Passwords stay with your phone’s password manager.'],
+      ['☑️', 'Choose Cross-list sites', 'Tick “Show this site in Cross-list” on any platform to add it — or untick to hide it.']
+    ] },
+    { v: '2026.11.28', d: 'Nov 28, 2026', items: [
+      ['🏪', 'My shops', 'Save your shop link and username for each site (Platforms → Edit). Item details show which shops an item is on with 🔍 Find in my shop, the Dashboard gets Open-my-shop buttons, and packing slips, thank-you cards and invoices say “Shop with me”. Cross-list now offers just your shops.'],
+      ['💲', 'Per-site listing defaults', 'Give each site a price rule (+$ or +%, rounded), its own title and description style, and a sign-off — Cross-list fills them in.'],
+      ['📋', 'Paste any listing link', 'Paste a link into Where it’s listed and it lands under the right site; in Cross-list a link from another site is saved where it belongs.'],
+      ['🔗', 'Not on all my shops', 'A new Inventory filter for items missing from one of your shops.'],
+      ['🌸', 'Curtsy built in', 'Curtsy is now a built-in platform with its fees and Cross-list support.']
+    ] },
     { v: '2026.11.27n', d: 'Nov 27, 2026', items: [
       ['🧹', 'Fix spellings', 'Settings → Fix spellings lists every brand, color, size and material, points out look-alikes (Shein / SHEIN / Shien) and fixes a misspelling on every item at once — names too, if you like. One Undo takes it back.'],
       ['🎤', 'Mic out of the way', 'On a PC, the microphone in boxes with suggestions (like Brand) now sits left of the dropdown arrow, so opening the list never turns the mic on.']
