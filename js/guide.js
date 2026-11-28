@@ -18,20 +18,21 @@
   const CH = [
     {
       id: 'start', icon: '🚀', color: '#2a7a70', title: 'Getting started',
-      lead: 'Five minutes to a safe, ready-to-use shop. Your data lives encrypted in this browser — nothing is shared unless you turn on cloud sync.',
+      lead: 'Five minutes to a safe, ready-to-use shop. Everything is locked with your app password, and cloud sync keeps your phone, computer and family in step — turn it on so the same items, sales and photos are on every device.',
       blocks: [
         { t: 'steps', h: 'Your first visit', items: [
           ['Create your app password', 'The first screen asks for a password and to type it again. It locks <b>everything</b> — items, photos, sales and settings are encrypted with it. Pick something you will remember; nobody (not even the developer) can read your data without it.'],
           ['Add a password hint', `Settings → Security → <b>Password hint</b>. It shows on the lock screen after a wrong try. Write a reminder, never the password itself. ${go('settings', '#setHint')}`],
           ['Set up reset questions', `Settings → Security → <b>Set up reset questions</b>. If you ever forget the password, answering them lets you choose a new one without losing data. ${go('settings', '#btnRecNew')}`],
           ['Bring in your inventory', 'Import the spreadsheet, a backup or another program’s data — see <a href="#g-import">Bringing in your inventory</a>.'],
+          ['Turn on cloud sync (recommended)', `Settings → Data &amp; backups → <b>Cloud sync</b>. Sign in once on each phone and computer — each person with their own cloud e-mail, everyone with the same app password — and every change shows up everywhere within seconds. Your data is encrypted with your app password <b>before</b> it leaves the device, so it stays private in the cloud. It also means a lost or broken phone doesn’t lose the shop. ${go('settings', '#cloudCard', 'Set up sync')}`],
           ['Make a first backup', `Click ${b('⬇ Backup')} at the top. Keep the file somewhere safe (a USB stick, Google Drive, e-mail to yourself). ${go('dashboard', '#btnExportJson')}`]
         ] },
         { t: 'grid', h: 'Locking and unlocking', items: [
           ['🔒', 'Lock now', 'The padlock in the top bar locks the app instantly — handy on a shared computer.'],
           ['⏱️', 'Auto-lock', 'Settings → Security → <b>Auto-lock after inactivity</b>. 0 means never.'],
           ['💡', 'Forgot it?', 'On the lock screen, click <b>Forgot password?</b> and answer your reset questions — or, once the Gmail script is set up, tap <b>✉️ Email me a reset code</b>. Your hint appears after a wrong try.'],
-          ['🧭', 'Each browser is separate', 'Chrome, Safari and each phone keep their own copy. Use a backup or cloud sync to move data between them.']
+          ['☁️', 'Keep every device in step', 'With cloud sync on, Chrome, Safari and every phone share the same shop automatically. Without it, each browser keeps its own separate copy.']
         ] },
         { t: 'steps', h: 'Install it like a phone app', items: [
           ['iPhone / iPad', 'Open the site in <b>Safari</b> → tap the Share button → <b>Add to Home Screen</b>.'],
@@ -699,7 +700,7 @@
       ['Make a backup', 'Keep a copy somewhere safe', c.backup, 'dashboard', '#btnExportJson'],
       ['Tell the app your name', 'For the activity history', c.name, 'settings', '#setYourName'],
       ['Add your shop link', 'For QR codes on slips & cards', c.shop, 'settings', '#setShopUrl'],
-      ['Turn on cloud sync', 'Optional — share between devices', c.sync, 'settings', '#cloudCard']
+      ['Turn on cloud sync', 'Recommended — the same shop on every device', c.sync, 'settings', '#cloudCard']
     ];
     const done = items.filter((x) => x[2]).length, frac = done / items.length;
     const R = 34, C = 2 * Math.PI * R;
