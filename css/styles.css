@@ -1951,3 +1951,10 @@ table tbody tr.sku-sold > td { border-top: 1px dashed #c9952e !important; }
 .po-row.dragging .po-handle { cursor: grabbing; }
 .po-name { flex: 1; min-width: 0; font-weight: 600; }
 .po-mv { min-width: 34px; }
+/* Animated logo: shown larger than a still logo */
+.logo-slot:has(img.is-anim), .topbar.name-hidden .logo-slot:has(img.is-anim) { height: 84px; max-width: min(460px, 70vw); }
+.logo-slot img.is-anim, .topbar.name-hidden .logo-slot img.is-anim { height: 84px; max-width: min(460px, 70vw); }
+.topbar:has(.logo-slot img.is-anim) { padding-top: 8px; padding-bottom: 8px; }
+@media (max-width: 720px) {
+  .logo-slot:has(img.is-anim), .topbar.name-hidden .logo-slot:has(img.is-anim), .logo-slot img.is-anim, .topbar.name-hidden .logo-slot img.is-anim { height: 60px; max-width: 86vw; }
+}
