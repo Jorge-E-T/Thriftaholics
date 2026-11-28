@@ -282,7 +282,7 @@
             <h2>Platforms</h2>
             <p class="muted">Where you sell and what each one charges. These settings estimate the payout when you record a sale, and power the calculator below. Everything is editable.</p>
           </div>
-          <div class="btn-row"><button class="btn" id="btnFeeCheck" type="button">↻ Check for fee updates</button><button class="btn btn-primary" id="btnAddPlatform" type="button">+ Add platform</button></div>
+          <div class="btn-row"><button class="btn" id="btnPlatOrder" type="button">⇅ Arrange</button><button class="btn" id="btnFeeCheck" type="button">↻ Check for fee updates</button><button class="btn btn-primary" id="btnAddPlatform" type="button">+ Add platform</button></div>
         </div>
         <div class="fee-strip" id="feeStrip"></div>
         <div class="card" style="margin-bottom:16px">
@@ -370,9 +370,8 @@
             <label class="field"><span>Company name</span><input id="setCompany" /></label>
             <label class="field"><span>Tagline (shown under name)</span><input id="setTagline" /></label>
             <label class="field"><span>Appearance (this device)</span><select id="setTheme"><option value="auto">Auto — match this device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-            <label class="check"><input type="checkbox" id="setShowName" /> Show the name &amp; tagline in the header</label>
+            <label class="check"><input type="checkbox" id="setShowName" /> <span>Show the name &amp; tagline in the header<span class="muted small check-hint">Turn this off if your logo already includes the name. The name is still used on reports and file names.</span></span></label>
             <label class="field"><span>Your name on this device (shown in the activity history)</span><input id="setYourName" placeholder="e.g. Jorge or Andy" autocomplete="off"></label>
-            <p class="muted small" style="margin:-4px 0 10px">Turn this off if your logo already includes the name. The name is still used on reports and file names.</p>
             <label class="field"><span>Currency</span>
               <select id="setCurrency">
                 <option value="USD">USD — $</option><option value="CAD">CAD — $</option><option value="EUR">EUR — €</option>
@@ -538,6 +537,7 @@
   <script src="js/ext-quickadd.js" defer></script>
   <script src="js/ext-tidy.js" defer></script>
   <script src="js/ext-shops.js" defer></script>
+  <script src="js/ext-setui.js" defer></script>
   <script src="js/celebrate.js" defer></script>
   <script src="firebase-config.js" defer></script>
   <script src="js/cloud-sync.js" defer></script>
