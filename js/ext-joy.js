@@ -289,6 +289,9 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.11.28g', d: 'Nov 28, 2026', items: [
+      ['🧭', '“Show me” works again', 'Show me buttons in the Guide (and the app tour) open the right Settings section and point at the setting, even when that section is closed.']
+    ] },
     { v: '2026.11.28f', d: 'Nov 28, 2026', items: [
       ['🔍', 'Bigger animated logo', 'An animated logo now shows larger in the top bar, on computers and phones. Animated GIFs can be up to 400 KB.']
     ] },

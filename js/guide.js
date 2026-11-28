@@ -718,7 +718,10 @@
     if (!sel) return;
     setTimeout(() => {
       const el = document.querySelector(sel);
-      if (!el || !el.getClientRects().length) return;
+      if (!el) return;
+      // a setting inside a closed Settings tile: open the tile first, then point at it
+      if (!el.getClientRects().length && window.SetUI && SetUI.reveal(el)) { setTimeout(() => spotlight(sel), 60); return; }
+      if (!el.getClientRects().length) return;
       el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       const ring = document.createElement('div');
       ring.className = 'g-spot';

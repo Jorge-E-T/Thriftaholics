@@ -77,7 +77,8 @@
     // cards that other parts of the app re-draw get their tile header back
     new MutationObserver(() => { [...g.children].forEach((c) => { if (c.classList.contains('card') && c.firstElementChild && !c.firstElementChild.classList.contains('set-h')) decorate(c); }); }).observe(g, { childList: true, subtree: true });
     // anything that jumps to a setting (search, links, "set up sync"…) opens its card first
-    const reveal = (el) => { const c = el && el.closest && el.closest('#view-settings .settings-grid > .set-c'); if (c) setOpen(c, true, false); };
+    const reveal = (el) => { const c = el && el.closest && el.closest('#view-settings .settings-grid > .set-c'); if (c) { setOpen(c, true, false); return true; } return false; };
+    window.SetUI = { reveal };
     const sIV = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (...a) { reveal(this); return sIV.apply(this, a); };
     const foc = HTMLElement.prototype.focus;

@@ -205,6 +205,7 @@
     let raf = 0;
     const place = () => {
       const st = STEPS[i]; const el = st.sel && document.querySelector(st.sel);
+      if (el && !el.getClientRects().length && window.SetUI) SetUI.reveal(el);
       const vis = el && el.getClientRects().length;
       if (vis) {
         const r = el.getBoundingClientRect(); const pad = 6;
