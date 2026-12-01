@@ -457,7 +457,9 @@
             <label class="field"><span>Label format</span><select id="setLabelFmt"></select></label>
             <p class="muted small">Select items in Inventory → “Print labels”. Each QR code opens that item when scanned with a phone camera.</p>
             <h3 class="mt">Packing slips &amp; thank-you cards</h3>
-            <label class="field"><span>Shop link (for the QR code on slips and cards)</span><input id="setShopUrl" placeholder="e.g. https://www.depop.com/thriftaholics" inputmode="url"></label>
+            <label class="field"><span>QR code on slips and cards goes to</span><select id="setQrShop"></select></label>
+            <label class="field hidden" id="setShopUrlWrap"><span>Your link</span><input id="setShopUrl" placeholder="e.g. https://www.depop.com/thriftaholics" inputmode="url"></label>
+            <p class="muted small" id="setQrHint"></p>
             <label class="field"><span>Social handle (optional)</span><input id="setSocial" placeholder="@thriftaholics"></label>
             <label class="field"><span>Thank-you message</span><textarea id="setThanksMsg" rows="2"></textarea></label>
             <label class="field"><span>Packing slip size</span><select id="setSlipFmt"><option value="letter">Letter page (8.5×11)</option><option value="4x6">4×6 thermal label</option></select></label>
