@@ -42,6 +42,8 @@
         <p class="hint-box hidden" id="lockHintShow"></p>
         <p class="lock-error" id="lockError" role="alert"></p>
         <button class="btn btn-primary btn-block" type="submit" id="lockBtn">Unlock</button>
+        <button class="btn btn-block hidden" type="button" id="lockBio">👆 Unlock with fingerprint or face</button>
+        <p class="muted small hidden" id="lockQuickNote"></p>
       </form>
       <p class="lock-foot">
         Your data is encrypted with AES-256 on this device. Cloud sync only ever stores the scrambled copy.
@@ -406,10 +408,23 @@
             <label class="field"><span>Self-employment tax rate (%)</span><input type="number" id="setSETax" step="0.1" min="0" /></label>
             <label class="field"><span>Sales tax rate you collect (%) — leave 0 if marketplaces collect it</span><input type="number" id="setSalesTax" step="0.01" min="0" /></label>
             <p class="muted small">These are estimates for planning only — confirm actual liability with a tax professional.</p>
-            <h3 class="mt">Security</h3>
+          </div>
+          <div class="card" id="securityCard">
+            <h3>🔒 Security</h3>
+            <h4 class="sec">Opening the app on this device</h4>
+            <p class="muted small" style="margin-top:0">Each phone and computer chooses for itself.</p>
+            <div class="open-modes" id="openModes" role="radiogroup" aria-label="Opening the app on this device">
+              <label class="open-mode"><input type="radio" name="openMode" value="password"><span><b>🔑 Password every time</b><small>Type your password each time you open the app.</small></span></label>
+              <label class="open-mode"><input type="radio" name="openMode" value="bio"><span><b>👆 Fingerprint or face</b><small>Your phone’s fingerprint or face unlock (or its screen-lock PIN) opens it. On a PC it uses Windows Hello. If that fails, your password still works.</small></span></label>
+              <label class="open-mode"><input type="radio" name="openMode" value="open"><span><b>🔓 Stay open</b><small>No lock at all: it opens straight to the Dashboard. Auto-lock is off, but the 🔒 button still locks it whenever you want.</small></span></label>
+            </div>
+            <p class="muted small" id="openModeNote"></p>
             <label class="field"><span>Auto-lock after inactivity (minutes, 0 = never)</span><input type="number" id="setAutoLock" min="0" /></label>
-            <button class="btn btn-ghost" id="btnChangePass" type="button">Change password…</button>
-            <h3 class="mt">Forgot-password help</h3>
+            <p class="muted small hidden" id="autoLockOff">Auto-lock is off on this device because it is set to 🔓 Stay open.</p>
+            <h4 class="sec">Password</h4>
+            <div class="btn-row"><button class="btn" id="btnChangePass" type="button">🔑 Change password…</button></div>
+            <p class="muted small">Your data is re-locked with the new password. With cloud sync on, your other devices ask for the new password once. Fingerprint/face and Stay open keep working on this device.</p>
+            <h4 class="sec">Forgot-password help</h4>
             <p class="muted small" id="recStatus"></p>
             <div class="btn-row"><button class="btn btn-sm" id="btnRecNew" type="button">Set up reset questions</button></div>
             <label class="field"><span>Password hint (optional — shown on the lock screen; never the password itself)</span><input id="setHint" maxlength="120"></label>
