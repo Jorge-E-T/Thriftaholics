@@ -23,14 +23,16 @@
         { t: 'steps', h: 'Your first visit', items: [
           ['Create your app password', 'The first screen asks for a password and to type it again. It locks <b>everything</b> — items, photos, sales and settings are encrypted with it. Pick something you will remember; nobody (not even the developer) can read your data without it.'],
           ['Add a password hint', `Settings → Security → <b>Password hint</b>. It shows on the lock screen after a wrong try. Write a reminder, never the password itself. ${go('settings', '#setHint')}`],
-          ['Set up reset questions', `Settings → Security → <b>Set up reset questions</b>. If you ever forget the password, answering them lets you choose a new one without losing data. ${go('settings', '#btnRecNew')}`],
+          ['Set up reset questions', `Settings → 🔒 Security → <b>Set up reset questions</b>. If you ever forget the password, answering them lets you choose a new one without losing data. ${go('settings', '#btnRecNew')}`],
           ['Bring in your inventory', 'Import the spreadsheet, a backup or another program’s data — see <a href="#g-import">Bringing in your inventory</a>.'],
           ['Turn on cloud sync (recommended)', `Settings → Data &amp; backups → <b>Cloud sync</b>. Sign in once on each phone and computer — each person with their own cloud e-mail, everyone with the same app password — and every change shows up everywhere within seconds. Your data is encrypted with your app password <b>before</b> it leaves the device, so it stays private in the cloud. It also means a lost or broken phone doesn’t lose the shop. ${go('settings', '#cloudCard', 'Set up sync')}`],
           ['Make a first backup', `Click ${b('⬇ Backup')} at the top. Keep the file somewhere safe (a USB stick, Google Drive, e-mail to yourself). ${go('dashboard', '#btnExportJson')}`]
         ] },
         { t: 'grid', h: 'Locking and unlocking', items: [
           ['🔒', 'Lock now', 'The padlock in the top bar locks the app instantly — handy on a shared computer.'],
-          ['⏱️', 'Auto-lock', 'Settings → Security → <b>Auto-lock after inactivity</b>. 0 means never.'],
+          ['👆', 'Open without typing', `Settings → 🔒 Security → <b>Opening the app on this device</b>. Each phone and computer picks one: <b>🔑 Password every time</b>, <b>👆 Fingerprint or face</b> (the phone’s fingerprint, face or screen-lock PIN, or Windows Hello on a PC — your password still works if it fails), or <b>🔓 Stay open</b> (straight to the Dashboard, no auto-lock; the 🔒 button still locks it until you next start the app). ${go('settings', '#openModes')}`],
+          ['🔑', 'Change password', `Settings → 🔒 Security → <b>Change password</b>. All your data is re-locked with the new one, and fingerprint/face or Stay open keep working on this device. With cloud sync on, your other devices ask for the new password once. ${go('settings', '#btnChangePass')}`],
+          ['⏱️', 'Auto-lock', 'Settings → 🔒 Security → <b>Auto-lock after inactivity</b>. 0 means never. It’s off on devices set to Stay open.'],
           ['💡', 'Forgot it?', 'On the lock screen, click <b>Forgot password?</b> and answer your reset questions — or, once the Gmail script is set up, tap <b>✉️ Email me a reset code</b>. Your hint appears after a wrong try.'],
           ['☁️', 'Keep every device in step', 'With cloud sync on, Chrome, Safari and every phone share the same shop automatically. Without it, each browser keeps its own separate copy.']
         ] },

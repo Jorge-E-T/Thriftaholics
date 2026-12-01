@@ -352,6 +352,10 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.01d', d: 'Dec 1, 2026', items: [
+      ['🔒', 'New Security section', 'Settings → 🔒 Security now holds everything about locking: how this device opens, Change password, auto-lock and forgot-password help.'],
+      ['👆', 'Open without typing your password', 'Each device picks: 🔑 Password every time, 👆 Fingerprint or face (or Windows Hello on a PC), or 🔓 Stay open. Changing your password keeps them working.']
+    ] },
     { v: '2026.12.01c', d: 'Dec 1, 2026', items: [
       ['📅', 'Your period is remembered', 'The period you pick on the Overview (like Year to date) and on Reports now stays picked when you reopen the app or after an update, on each device.']
     ] },

@@ -3816,7 +3816,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.12.01c';
+  const APP_VERSION = '2026.12.01d';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
@@ -3961,6 +3961,7 @@
     applyTheme();
     paintHideSold(); paintGroupSku(); // remembered button states, painted once the settings are loaded
     paintRanges();
+    renderSecurity();
     if (ensurePlatformProfiles()) saveSettings();
     if (!S().colsV3) { S().hiddenCols = uniq([...(S().hiddenCols || []), 'minPrice', 'color', 'condition', 'material', 'measurements', 'weight', 'source', 'purchaseDate']); S().colsV3 = true; saveSettings(); }
     // Material (new field): column starts hidden (Columns → Material shows it), and listing descriptions get a Material line
@@ -4162,7 +4163,7 @@
   function armAutoLock() {
     clearInterval(lockTimer);
     const min = S().autoLockMin;
-    if (!min) return;
+    if (!min || quickMode === 'open') return; // 🔓 Stay open: no auto-lock on this device
     lockTimer = setInterval(() => { if (Store.unlocked && !lockHolds.size && Date.now() - lastActivity > min * 60000) lockApp('Locked after inactivity.'); }, 15000);
   }
   ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll', 'wheel'].forEach((ev) => window.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true, capture: true }));
@@ -4193,7 +4194,86 @@
     $('#lockReset').classList.toggle('hidden', mode === 'setup');
     $('#lockError').textContent = '';
     $('#lockPass').value = ''; $('#lockConfirm').value = '';
-    setTimeout(() => $('#lockPass').focus(), 50);
+    const bio = mode === 'unlock' && quickMode === 'bio';
+    $('#lockBio').classList.toggle('hidden', !bio);
+    const note = $('#lockQuickNote');
+    note.classList.toggle('hidden', !(mode === 'unlock' && quickMode === 'open'));
+    if (quickMode === 'open') note.textContent = 'This device is set to 🔓 Stay open — next time you start the app it opens by itself.';
+    if (bio && !manualLocked()) setTimeout(() => bioUnlock(true), 150); else setTimeout(() => $('#lockPass').focus(), 50);
+  }
+  /* ---------- opening the app on this device (Settings → 🔒 Security) ---------- */
+  let quickMode = 'password', quickCred = null;
+  const manualLocked = () => { try { return sessionStorage.getItem('ta.manualLock') === '1'; } catch (_) { return false; } };
+  const bioSupported = async () => { try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (_) { return false; } };
+  const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  async function loadQuick() { const q = await Store.quickGet().catch(() => null); quickMode = q ? q.mode : 'password'; quickCred = q ? q.credId : null; }
+  /** open the app with a password that came from this device's quick-open store */
+  async function enterWith(pw, how) {
+    if (!pw) { $('#lockError').textContent = 'This device could not open the app by itself — please type your password.'; return false; }
+    $('#lockPass').value = pw;
+    quickEntry = how || 'quick';
+    await onLockSubmit({ preventDefault() {} });
+    return Store.unlocked;
+  }
+  let quickEntry = '';
+  async function bioUnlock(auto) {
+    if (quickMode !== 'bio' || !quickCred) return;
+    const btn = $('#lockBio'); btn.disabled = true;
+    try {
+      const cred = await navigator.credentials.get({ publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)), timeout: 60000, userVerification: 'required',
+        allowCredentials: [{ type: 'public-key', id: unb64u(quickCred) }],
+      } });
+      const flags = cred && new Uint8Array(cred.response.authenticatorData)[32];
+      if (!cred || !(flags & 0x04)) throw new Error('not verified'); // UV bit: the fingerprint / face / PIN check really happened
+      await enterWith(await Store.quickPassword(), 'bio');
+    } catch (e) {
+      if (!auto) $('#lockError').textContent = 'Fingerprint / face didn’t work this time — try again, or type your password.';
+      setTimeout(() => $('#lockPass').focus(), 50);
+    } finally { btn.disabled = false; }
+  }
+  function renderSecurity() {
+    const r = document.querySelector(`#openModes input[value="${quickMode}"]`); if (r) r.checked = true;
+    const off = quickMode === 'open';
+    $('#setAutoLock').disabled = off; $('#autoLockOff').classList.toggle('hidden', !off);
+    $('#openModeNote').textContent = quickMode === 'bio' ? 'This device opens with its fingerprint, face or PIN.' : quickMode === 'open' ? 'This device opens without a lock. Anyone who can use this device can open the app.' : '';
+  }
+  async function askPassword(title, why) {
+    const r = await U.modal({ title, body: `<p style="margin-top:0">${why}</p><label class="field"><span>Your app password</span><input type="password" data-pw autocomplete="current-password"></label><p class="lock-error" data-err></p>`,
+      buttons: [{ label: 'Cancel', value: null, cls: 'btn-ghost' }, { label: 'Continue', cls: 'btn-primary', value: (b) => b.querySelector('[data-pw]').value }] });
+    if (!r) return null;
+    if (!(await Store.verify(r))) { U.toast('That password is not right.', 'err'); return null; }
+    return r;
+  }
+  async function setOpenMode(mode) {
+    if (mode === quickMode) return;
+    try {
+      if (mode === 'password') { await Store.quickClear(); }
+      else if (mode === 'open') {
+        const pw = await askPassword('🔓 Stay open on this device', 'The app will open straight to the Dashboard on this device, with no password. Only choose this on a phone or computer that only you (and people you trust) use. Type your password once to confirm.');
+        if (!pw) return renderSecurity();
+        await Store.quickSet('open', pw);
+      } else if (mode === 'bio') {
+        if (!(await bioSupported())) { U.toast('This device or browser doesn’t offer fingerprint, face or Windows Hello to websites. Set up a screen lock (or Windows Hello) first, then try again.', 'err', { ms: 9000 }); return renderSecurity(); }
+        const pw = await askPassword('👆 Fingerprint or face', 'Type your password once. Then your device asks for your fingerprint, face or PIN to finish setting it up.');
+        if (!pw) return renderSecurity();
+        let cred;
+        try {
+          cred = await navigator.credentials.create({ publicKey: {
+            rp: { name: 'Thriftaholics' },
+            user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'thriftaholics-' + (myName() || 'me').toLowerCase().replace(/\s+/g, '-'), displayName: 'Thriftaholics on this device' },
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+            timeout: 60000, attestation: 'none',
+          } });
+        } catch (e) { U.toast('Fingerprint / face setup was cancelled.', 'err'); return renderSecurity(); }
+        await Store.quickSet('bio', pw, { credId: b64u(cred.rawId) });
+      }
+      await loadQuick(); armAutoLock(); renderSecurity();
+      U.toast(mode === 'bio' ? '👆 Done — next time, open the app with your fingerprint or face.' : mode === 'open' ? '🔓 Done — this device now opens without a password.' : '🔑 Done — this device asks for the password every time.', 'ok');
+    } catch (e) { U.toast('Could not change how this device opens: ' + e.message, 'err'); await loadQuick(); renderSecurity(); }
   }
   let wrongTries = 0;
   async function onLockSubmit(e) {
@@ -4215,6 +4295,7 @@
         wrongTries++;
         const h = await Store.getHint().catch(() => '');
         if (h) { $('#lockHintShow').innerHTML = `💡 Hint: <b>${esc(h)}</b>`; $('#lockHintShow').classList.remove('hidden'); }
+        if (quickEntry) { quickEntry = ''; $('#lockPass').value = ''; return fail('The password saved on this device is out of date (it was changed somewhere else). Type your password once — this device will remember the new one.'); }
         return fail(wrongTries >= 2 ? 'Incorrect password. Forgot it? Click “Forgot password?” below.' : 'Incorrect password.');
       }
       if (mode !== 'setup') showSkeleton();
@@ -4236,6 +4317,9 @@
       }
       if (!data.settings) await Store.putVault('settings', state.settings);
       $('#lock').classList.add('hidden');
+      try { sessionStorage.removeItem('ta.manualLock'); } catch (_) { /* ignore */ }
+      if (mode !== 'setup' && quickMode !== 'password' && !quickEntry) { const saved = await Store.quickPassword().catch(() => null); if (saved !== pw) await Store.quickRewrap(pw).catch(() => {}); }
+      quickEntry = '';
       $('#app').classList.remove('hidden'); $('#undoDock').classList.remove('hidden'); updateUndoUI();
       lastActivity = Date.now();
       applySettingsToUI();
@@ -4454,10 +4538,13 @@
         if (!(await U.confirm('Still working', `The app is busy with ${what}. Locking now will stop it partway. Lock anyway?`, 'Lock anyway', true))) return;
         lockHolds.clear();
       }
+      try { sessionStorage.setItem('ta.manualLock', '1'); } catch (_) { /* ignore */ }
       lockApp('Locked.');
     };
 
     $('#lockForm').addEventListener('submit', onLockSubmit);
+    $('#lockBio').onclick = () => { $('#lockError').textContent = ''; bioUnlock(false); };
+    $('#openModes').addEventListener('change', (e) => { if (e.target.name === 'openMode') setOpenMode(e.target.value); });
     $('#lockReset').onclick = () => forgotPassword();
 
     document.addEventListener('keydown', (e) => {
@@ -4473,14 +4560,25 @@
 
     /* ---------- internal API for the add-on modules (js/ext-*.js) ---------- */
     window.TA = {
-      holdLock, rulePrice, ruleText, xlTargets, loginOf, inXl, qrLink: qrLinkFor, printCtx,
+      holdLock, rulePrice, ruleText, xlTargets, loginOf, inXl, qrLink: qrLinkFor,
       state, S, saveSettings, commit, findItem, renderAll, renderView, currentView, showView, profiles, profileFor, platformLabel, platformColor,
       esc, uniq, uniqVals, statusBadge, thumbOf, skuQuery, setPhoto, removePhoto, refreshPhotoRow, itemDialog, openItemSheet, markSoldDialog, persist, myName, addActivity,
       flashRow, saving, ICON, allPlatforms, allCats, normalizeItem, normalizeTrip, blankItem, nextSku, copyText, labelCtx, printCtx, kpi, timeAgo, crossListDialog,
       numVal, dl, celebrate: (items) => celebrateSale(items), APP_VERSION, get invGrid() { return invGrid; }, get ordGrid() { return ordGrid; }, undoNow: () => undo()
     };
     if (window.Ext && Ext.init) Ext.init();
-    try { const su = await Store.isSetUp(); showLock(su ? 'unlock' : 'setup'); if (su) setTimeout(resetFromHash, 200); }
+    try {
+      const su = await Store.isSetUp();
+      if (su) await loadQuick();
+      let qmsg = '';
+      if (su && quickMode === 'open' && !manualLocked() && !/reset/i.test(location.hash)) {
+        $('#lock').dataset.mode = 'unlock';
+        if (await enterWith(await Store.quickPassword(), 'open')) return;
+        qmsg = $('#lockError').textContent;
+      }
+      showLock(su ? 'unlock' : 'setup'); if (su) setTimeout(resetFromHash, 200);
+      if (qmsg) $('#lockError').textContent = qmsg;
+    }
     catch (e) { showLock('unlock'); $('#lockError').textContent = 'Storage unavailable: ' + e.message; }
   });
 })();

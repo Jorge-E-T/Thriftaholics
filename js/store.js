@@ -254,8 +254,35 @@
       encVault.forEach((e) => t.objectStore('vault').put(e));
       await txDone(t);
       await Store.refreshRecovery(newPass);
+      await Store.quickRewrap(newPass); // fingerprint/face and stay-open keep working on this device
       return true;
     },
+
+    /* ---------- opening the app on this device without typing the password ----------
+       The password is kept on this device only, locked with a device key that the browser
+       stores as a non-copyable key (it can't be read out of the browser or synced).
+       'open' = released at start-up; 'bio' = released only after the device's own
+       fingerprint / face / PIN check (WebAuthn, user verification required). */
+    async quickGet() { const r = await get('meta', 'quick'); return r ? { mode: r.mode, credId: r.credId || null, created: r.created } : null; },
+    async quickSet(mode, password, extra = {}) {
+      const dk = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      const { iv, ct } = await encryptWith(dk, password);
+      const d = await openDB(); const t = d.transaction('meta', 'readwrite');
+      t.objectStore('meta').put({ k: 'quick', mode, dk, iv, ct, ...extra, created: Date.now() });
+      await txDone(t);
+    },
+    async quickPassword() {
+      const r = await get('meta', 'quick'); if (!r) return null;
+      try { return await decryptWith(r.dk, r); } catch (_) { return null; }
+    },
+    async quickRewrap(password) {
+      const r = await get('meta', 'quick'); if (!r || !r.dk) return;
+      const { iv, ct } = await encryptWith(r.dk, password);
+      const d = await openDB(); const t = d.transaction('meta', 'readwrite');
+      t.objectStore('meta').put({ ...r, iv, ct, changed: Date.now() });
+      await txDone(t);
+    },
+    async quickClear() { const d = await openDB(); const t = d.transaction('meta', 'readwrite'); t.objectStore('meta').delete('quick'); await txDone(t); },
 
     /* ---------- forgot-password recovery ----------
        A random recovery code (125 bits) locks a copy of the password ("escrow").
