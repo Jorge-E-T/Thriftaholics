@@ -27,13 +27,15 @@
     /** money given back to buyers (partial refunds) and return-shipping you paid */
     refunded(it) { return U.round2((it.refunds || []).reduce((a, r) => a + (+r.amount || 0), 0)); },
     returnShip(it) { return U.round2((it.refunds || []).reduce((a, r) => a + (+r.returnShip || 0), 0)); },
+    /** other money spent to make the sale that the platform didn't take out of the payout: ad/promotion fees and other costs */
+    saleCosts(it) { return U.round2((+it.adFee || 0) + (+it.otherCost || 0)); },
     fees(it) {
       if (!Calc.isSold(it) || it.sellingPrice == null || it.totalAfterFees == null) return null;
       return U.round2(it.sellingPrice - it.totalAfterFees);
     },
     profit(it) {
       if (!Calc.isSold(it)) return null;
-      return U.round2(Calc.net(it) - (it.purchasePrice || 0) - (it.shippingCost || 0) - Calc.refunded(it) - Calc.returnShip(it));
+      return U.round2(Calc.net(it) - (it.purchasePrice || 0) - (it.shippingCost || 0) - Calc.saleCosts(it) - Calc.refunded(it) - Calc.returnShip(it));
     },
     margin(it) {
       const p = Calc.profit(it);
@@ -66,9 +68,10 @@
       const listing = n(p.listingFee);
       const fees = U.round2(commission + processing + extras + listing);
       const sellerShip = U.round2(p.shipPaidBy === 'seller' ? n(p.shipCharge) + n(p.sellerShipCost) : n(p.sellerShipCost));
+      const ad = U.round2(price > 0 ? price * n(p.adPct) / 100 + n(p.adFlat) : 0); // promoted-listing fee, not part of the payout
       return {
         commission: U.round2(commission), processing: U.round2(processing), extras: U.round2(extras), listing: U.round2(listing),
-        fees, payout: U.round2(price - fees), sellerShip, buyerShip: U.round2(buyerShip), rate: price ? fees / price : 0,
+        fees, payout: U.round2(price - fees), sellerShip, ad, buyerShip: U.round2(buyerShip), rate: price ? fees / price : 0,
         monthly: U.round2((p.extras || []).reduce((a, x) => a + (x.kind === 'month' ? n(x.amount) : 0), 0))
       };
     },
@@ -105,7 +108,8 @@
       const cogs = sum(sold, (i) => i.purchasePrice);
       const refunds = U.round2(sum(sold, Calc.refunded) + sum(sold, Calc.returnShip)); // partial refunds + return shipping
       const shipping = sum(sold, (i) => i.shippingCost);
-      const grossProfit = U.round2(net - refunds - cogs - shipping);
+      const adFees = sum(sold, (i) => i.adFee), otherSaleCosts = sum(sold, (i) => i.otherCost), saleCosts = U.round2(adFees + otherSaleCosts);
+      const grossProfit = U.round2(net - refunds - cogs - shipping - saleCosts);
       const exps = expenses.filter((e) => all ? true : U.inRange(e.date, from, to));
       const expenseTotal = sum(exps, (e) => e.amount);
       const expByCat = {};
@@ -133,7 +137,7 @@
       const unsoldAges = assets.map((it) => U.daysBetween(it.datePosted, asOf)).filter((d) => d !== null);
       const avgAge = unsoldAges.length ? unsoldAges.reduce((a, b) => a + b, 0) / unsoldAges.length : null;
       return {
-        from, to, sold, gross, net, fees, refunds, cogs, shipping, grossProfit, expenses: exps, expenseTotal, expByCat,
+        from, to, sold, gross, net, fees, refunds, cogs, shipping, adFees, otherSaleCosts, saleCosts, grossProfit, expenses: exps, expenseTotal, expByCat,
         netProfit, taxable, salesTax, trips, miles: U.round2(miles), mileageDeduction, writtenOff, writeOffs, seBase, seTax, incomeTax, totalTax, afterTax: U.round2(netProfit - totalTax),
         assets, invCost, invRetail, invPotential: U.round2(invRetail - invCost), purchaseTotal, purchasedCount: purchased.length,
         soldCount: sold.length, avgSale: sold.length ? gross / sold.length : 0, avgProfit: sold.length ? grossProfit / sold.length : 0,
@@ -208,7 +212,7 @@
       items.forEach((it) => {
         if (!Calc.isSold(it) || !it.dateSold) return;
         const i = idx[U.monthKey(it.dateSold)]; if (i === undefined) return;
-        out[i].gross += it.sellingPrice || 0; out[i].net += Calc.net(it); out[i].cost += (it.purchasePrice || 0) + (it.shippingCost || 0); out[i].count++;
+        out[i].gross += it.sellingPrice || 0; out[i].net += Calc.net(it); out[i].cost += (it.purchasePrice || 0) + (it.shippingCost || 0) + Calc.saleCosts(it); out[i].count++;
       });
       expenses.forEach((e) => { const i = idx[U.monthKey(e.date)]; if (i !== undefined) out[i].exp += +e.amount || 0; });
       out.forEach((o) => { o.profit = U.round2(o.net - o.cost - o.exp); o.gross = U.round2(o.gross); });
@@ -319,7 +323,7 @@
     /* ---------- Sales ---------- */
     const wsSales = wb.addWorksheet('Sales', { properties: { tabColor: { argb: 'FF2F8A57' } } });
     const salesRows = [...m.sold].sort((a, b) => (a.dateSold || '').localeCompare(b.dateSold || ''));
-    titleBlock(wsSales, 'Gross Sales — itemized', periodText, ctx, 14);
+    titleBlock(wsSales, 'Gross Sales — itemized', periodText, ctx, 15);
     const S = addTable(wsSales, 6, [
       { label: 'Date Sold', key: 'dateSold', type: 'date', fmt: DATE_FMT, width: 14 },
       { label: 'Item Name', key: 'name', width: 38 },
@@ -333,8 +337,9 @@
       { label: 'Total After Fees', get: (r) => Calc.net(r), fmt: money, total: true, width: 14 },
       { label: 'Purchase Cost', get: (r) => r.purchasePrice ?? 0, fmt: money, total: true, width: 13 },
       { label: 'Shipping', get: (r) => r.shippingCost ?? 0, fmt: money, total: true, width: 11 },
-      { label: 'Profit', get: (r, rn) => ({ formula: `J${rn}-K${rn}-L${rn}`, result: Calc.profit(r) }), fmt: money, total: true, width: 13 },
-      { label: 'Margin', get: (r, rn) => ({ formula: `IFERROR(M${rn}/H${rn},0)`, result: Calc.margin(r) || 0 }), fmt: PCT_FMT, width: 9 }
+      { label: 'Ad & Other Costs', get: (r) => Calc.saleCosts(r), fmt: money, total: true, width: 13 },
+      { label: 'Profit', get: (r, rn) => { const back = U.round2(Calc.refunded(r) + Calc.returnShip(r)); return { formula: `J${rn}-K${rn}-L${rn}-M${rn}${back ? '-' + back : ''}`, result: Calc.profit(r) }; }, fmt: money, total: true, width: 13 },
+      { label: 'Margin', get: (r, rn) => ({ formula: `IFERROR(N${rn}/H${rn},0)`, result: Calc.margin(r) || 0 }), fmt: PCT_FMT, width: 9 }
     ], salesRows, { totals: true, freezeCols: 2 });
     const ST = S.totalRow;
 
@@ -345,6 +350,8 @@
     salesRows.forEach((r) => {
       costRows.push({ date: r.dateSold, type: 'Cost of goods sold', category: r.category || '', desc: r.name, ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: r.purchasePrice || 0 });
       if (r.shippingCost) costRows.push({ date: r.dateSold, type: 'Shipping', category: r.category || '', desc: r.name, ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: r.shippingCost });
+      if (+r.adFee) costRows.push({ date: r.dateSold, type: 'Advertising', category: r.category || '', desc: r.name, ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: +r.adFee });
+      if (+r.otherCost) costRows.push({ date: r.dateSold, type: 'Other selling cost', category: r.category || '', desc: r.name + (r.otherCostNote ? ` (${r.otherCostNote})` : ''), ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: +r.otherCost });
     });
     [...m.expenses].sort((a, b) => (a.date || '').localeCompare(b.date || '')).forEach((e) => {
       costRows.push({ date: e.date, type: 'Operating expense', category: e.category || 'Other', desc: e.description || '', ref: e.vendor || '', platform: e.payment || '', amount: +e.amount || 0 });
@@ -403,8 +410,9 @@
     const rNet = line(r++, 2, 'Net sales (total after fees)', { formula: `${rGross}+${rFees}`, result: m.net }, { bold: true });
     const rCogs = line(r++, 2, 'Less: cost of goods sold', { formula: `-${salesCol('K')}`, result: -m.cogs }, { indent: true });
     const rShip = line(r++, 2, 'Less: shipping costs', { formula: `-${salesCol('L')}`, result: -m.shipping }, { indent: true });
+    const rAd = m.saleCosts ? line(r++, 2, 'Less: advertising & other selling costs', { formula: `-${salesCol('M')}`, result: -m.saleCosts }, { indent: true }) : null;
     const rRef = m.refunds ? line(r++, 2, 'Less: refunds & return shipping', { formula: `${-m.refunds}`, result: -m.refunds }, { indent: true }) : null;
-    const rGP = line(r++, 2, 'Gross profit', { formula: `${rNet}+${rCogs}+${rShip}${rRef ? '+' + rRef : ''}`, result: m.grossProfit }, { bold: true });
+    const rGP = line(r++, 2, 'Gross profit', { formula: `${rNet}+${rCogs}+${rShip}${rAd ? '+' + rAd : ''}${rRef ? '+' + rRef : ''}`, result: m.grossProfit }, { bold: true });
     const expCats = Object.entries(m.expByCat).sort((a, b) => b[1] - a[1]);
     const expRefs = [];
     expCats.forEach(([cat, amt]) => {
@@ -456,7 +464,7 @@
     const wsT = wb.addWorksheet('Taxes', { properties: { tabColor: { argb: 'FF6B6FA8' } } });
     titleBlock(wsT, 'Taxes — monthly breakdown of estimated liability', periodText, ctx, 9);
     const byMonth = {};
-    m.sold.forEach((it) => { const k = U.monthKey(it.dateSold) || 'Undated'; (byMonth[k] ||= { gross: 0, net: 0, cost: 0, exp: 0 }); byMonth[k].gross += it.sellingPrice || 0; byMonth[k].net += Calc.net(it); byMonth[k].cost += (it.purchasePrice || 0) + (it.shippingCost || 0); });
+    m.sold.forEach((it) => { const k = U.monthKey(it.dateSold) || 'Undated'; (byMonth[k] ||= { gross: 0, net: 0, cost: 0, exp: 0 }); byMonth[k].gross += it.sellingPrice || 0; byMonth[k].net += Calc.net(it); byMonth[k].cost += (it.purchasePrice || 0) + (it.shippingCost || 0) + Calc.saleCosts(it); });
     m.expenses.forEach((e) => { const k = U.monthKey(e.date) || 'Undated'; (byMonth[k] ||= { gross: 0, net: 0, cost: 0, exp: 0 }); byMonth[k].exp += +e.amount || 0; });
     const monthRows = Object.keys(byMonth).sort().map((k) => ({ k, ...byMonth[k] }));
     const se = (settings.seTaxRate || 0) / 100, inc = (settings.incomeTaxRate || 0) / 100, stx = (settings.salesTaxRate || 0) / 100;
@@ -613,6 +621,8 @@
       { label: 'Total After Fees', get: (r) => r.totalAfterFees ?? null, fmt: money, total: true, width: 14 },
       { label: 'Fees', get: (r) => Calc.fees(r), fmt: money, total: true, width: 11 },
       { label: 'Shipping Cost', get: (r) => r.shippingCost ?? null, fmt: money, total: true, width: 12 },
+      { label: 'Ad Fee', get: (r) => r.adFee ?? null, fmt: money, total: true, width: 10 },
+      { label: 'Other Sale Costs', get: (r) => r.otherCost ?? null, fmt: money, total: true, width: 12 },
       { label: 'Profit', get: (r) => Calc.profit(r), fmt: money, total: true, width: 12 },
       { label: 'Brand', key: 'brand', width: 16 }, { label: 'Size', key: 'size', width: 8 }, { label: 'Color', key: 'color', width: 10 }, { label: 'Condition', key: 'condition', width: 14 }, { label: 'Material', key: 'material', width: 14 },
       { label: 'Measurements', key: 'measurements', width: 22 }, { label: 'Weight', key: 'weight', width: 9 }, { label: 'Location', key: 'location', width: 12 },
@@ -660,6 +670,8 @@
     { key: 'dateSold', label: 'Date Sold', names: ['date sold', 'sold date', 'sale date'] },
     { key: 'totalAfterFees', label: 'Total After Fees', names: ['total after fees', 'after fees', 'net', 'payout', 'total made'] },
     { key: 'shippingCost', label: 'Shipping Cost', names: ['shipping cost', 'shipping', 'postage'] },
+    { key: 'adFee', label: 'Ad / Promotion Fee', names: ['ad fee', 'ad fees', 'ad cost', 'advertising', 'promotion fee', 'promoted fee', 'promoted listing fee', 'ads'] },
+    { key: 'otherCost', label: 'Other Sale Costs', names: ['other sale costs', 'other costs', 'other cost', 'extra costs'] },
     { key: 'brand', label: 'Brand', names: ['brand', 'designer', 'maker', 'label'] },
     { key: 'size', label: 'Size', names: ['size'] },
     { key: 'color', label: 'Color', names: ['color', 'colour'] },
@@ -749,6 +761,8 @@
         set('datePosted', toISOFromCell(g(col.datePosted)));
         set('totalAfterFees', U.num(g(col.totalAfterFees)));
         set('shippingCost', U.num(g(col.shippingCost)));
+        set('adFee', U.num(g(col.adFee)));
+        set('otherCost', U.num(g(col.otherCost)));
         set('notes', String(g(col.notes) || '').trim());
         ['brand', 'size', 'color', 'condition', 'material', 'measurements', 'weight', 'location', 'source'].forEach((k) => set(k, String(g(col[k]) ?? '').trim()));
         set('purchaseDate', toISOFromCell(g(col.purchaseDate)));

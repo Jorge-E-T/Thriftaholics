@@ -281,6 +281,7 @@
           ['Click the ✓ Mark sold button', 'On the item’s row, in its details, or select several and use <b>Mark sold…</b>. You can also record a sale from Orders & Sales → <b>+ Record sale</b>.'],
           ['Pick the platform and price', 'The app estimates the fees from that platform’s settings and fills in <b>Total after fees</b> (and your shipping, if you pay it).'],
           ['Check the payout', 'Edit the after-fees total to match what the site actually paid you — that’s what profit is based on.'],
+          ['Add ad and other costs', 'Paid to promote the listing? Put it in <b>📣 Ad / promotion fee</b> — not in shipping. Anything else you paid to make the sale goes in <b>Other sale costs</b> (tap <b>+ note</b> to say what it was). Only add costs that weren’t already taken out of the payout. If you promote on a site all the time, set its ad rate on the Platforms tab (Edit → 📣 Ads / promoted listings) and the fee fills in by itself.'],
           ['Enjoy the moment', 'Dollar bills burst across the screen with a SOLD! badge showing price and profit. Turn it off or preview it in Settings → Business.']
         ] },
         { t: 'grid', h: 'Orders & Sales tab', items: [

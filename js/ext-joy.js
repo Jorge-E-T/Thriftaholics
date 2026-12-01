@@ -352,6 +352,10 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.01', d: 'Dec 1, 2026', items: [
+      ['📣', 'Ad & promotion fees', 'Record a sale now has an Ad / promotion fee box and an Other sale costs box (with a note). They come off the profit everywhere — the item, Orders & Sales, reports, the printable summaries and the Excel export (as Advertising for taxes).'],
+      ['⚙️', 'Ad rate per site', 'Platforms → Edit → 📣 Ads / promoted listings: set a % of the sale and/or a flat amount, and the ad fee fills in by itself when you record a sale there.']
+    ] },
     { v: '2026.11.28h', d: 'Nov 28, 2026', items: [
       ['🎉', 'Holiday touches', 'In the days before a holiday, its decorations float across the top bar together with the season — pumpkins for Halloween, turkeys for Thanksgiving, shopping bags for Black Friday weekend, trees and gifts for Christmas, and more. The closest holiday wins.'],
       ['☁️', 'Clearer Getting started', 'The Guide now recommends cloud sync and explains that synced data stays encrypted and private.']

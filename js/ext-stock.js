@@ -16,7 +16,7 @@
   function haulStats(h) {
     const items = T().state.items.filter((i) => i.haulId === h.id);
     const sold = items.filter((i) => Calc.isSold(i));
-    const net = sold.reduce((a, i) => a + Calc.net(i) - (i.shippingCost || 0) - Calc.refunded(i) - Calc.returnShip(i), 0);
+    const net = sold.reduce((a, i) => a + Calc.net(i) - (i.shippingCost || 0) - Calc.saleCosts(i) - Calc.refunded(i) - Calc.returnShip(i), 0);
     const paid = +h.total || items.reduce((a, i) => a + (+i.purchasePrice || 0), 0);
     const listValue = items.filter((i) => !Calc.isSold(i)).reduce((a, i) => a + (+i.sellingPrice || 0), 0);
     return { items, sold, net: U.round2(net), paid: U.round2(paid), profit: U.round2(net - paid), back: paid ? net / paid : null, listValue: U.round2(listValue) };

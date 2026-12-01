@@ -52,7 +52,7 @@
       const a = U.num(f('counter').value) ?? U.num(f('amount').value); const p = T.profileFor(f('platform').value.trim());
       if (a == null) { body.querySelector('[data-hint]').textContent = ''; return; }
       const e = p ? Calc.platformEstimate(p, a) : null;
-      const pr = e ? U.round2(e.payout - (it.purchasePrice || 0) - (e.sellerShip || 0)) : null;
+      const pr = e ? U.round2(e.payout - (it.purchasePrice || 0) - (e.sellerShip || 0) - (e.ad || 0)) : null;
       body.querySelector('[data-hint]').innerHTML = `${e ? `At ${U.money(a)} you’d keep about <b>${U.money(e.payout)}</b> after ${esc(p.name)} fees` : ''}${pr !== null ? ` — profit <b class="${pr < 0 ? 'neg' : ''}">${U.money(pr)}</b>` : ''}${it.minPrice != null && a < it.minPrice ? ` <span class="neg">· below your lowest price (${U.money(it.minPrice)})</span>` : ''}`;
     };
     body.addEventListener('input', hint); hint();

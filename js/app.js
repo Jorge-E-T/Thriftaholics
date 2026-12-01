@@ -187,10 +187,10 @@
      ========================================================= */
   const ACT_DAYS = 365, ACT_MAX = 3000, ACT_GROUP = 25;
   const FIELD_LABEL = { name: 'name', category: 'category', sku: 'SKU', purchasePrice: 'cost', sellingPrice: 'price', status: 'status', platform: 'platform', datePosted: 'date listed', dateSold: 'date sold',
-    totalAfterFees: 'after-fees total', shippingCost: 'shipping', notes: 'notes', listings: 'listings', brand: 'brand', size: 'size', color: 'color', condition: 'condition', material: 'material', measurements: 'measurements',
+    totalAfterFees: 'after-fees total', shippingCost: 'shipping', adFee: 'ad fee', otherCost: 'other sale costs', otherCostNote: 'other cost note', notes: 'notes', listings: 'listings', brand: 'brand', size: 'size', color: 'color', condition: 'condition', material: 'material', measurements: 'measurements',
     weight: 'weight', location: 'location', source: 'source', purchaseDate: 'purchase date', minPrice: 'lowest price', bundle: 'bundle', lastRelisted: 'relisted', disposedDate: 'write-off date',
     date: 'date', vendor: 'vendor', description: 'description', amount: 'amount', payment: 'payment', purpose: 'purpose', from: 'from', to: 'to', miles: 'miles', roundTrip: 'round trip' };
-  const MONEY_F = new Set(['purchasePrice', 'sellingPrice', 'totalAfterFees', 'shippingCost', 'minPrice', 'amount']);
+  const MONEY_F = new Set(['purchasePrice', 'sellingPrice', 'totalAfterFees', 'shippingCost', 'adFee', 'otherCost', 'minPrice', 'amount']);
   function myName() {
     const n = (S().yourName || '').trim();
     if (n) return n;
@@ -671,7 +671,7 @@
     return String(nums.length ? Math.max(...nums) + 1 : 1);
   }
   function blankItem(over = {}) {
-    return { id: U.uid(), name: '', category: '', sku: nextSku(), purchasePrice: null, sellingPrice: null, status: 'available', platform: '', listings: [], datePosted: U.todayISO(), dateSold: '', totalAfterFees: null, shippingCost: null, notes: '',
+    return { id: U.uid(), name: '', category: '', sku: nextSku(), purchasePrice: null, sellingPrice: null, status: 'available', platform: '', listings: [], datePosted: U.todayISO(), dateSold: '', totalAfterFees: null, shippingCost: null, adFee: null, otherCost: null, otherCostNote: '', notes: '',
       brand: '', size: '', color: '', condition: '', material: '', measurements: '', weight: '', location: '', source: '', purchaseDate: '', minPrice: null,
       priceHistory: [], markdownStep: 0, lastMarkdown: '', lastRelisted: '', disposedDate: '', decideSnooze: '', bundle: false, createdAt: Date.now(), updatedAt: Date.now(), ...over };
   }
@@ -683,7 +683,7 @@
       purchasePrice: U.num(raw.purchasePrice), sellingPrice: U.num(raw.sellingPrice),
       status: String(raw.status || 'available').trim().toLowerCase(), platform: String(raw.platform ?? '').trim().toLowerCase(),
       datePosted: U.toISO(raw.datePosted || ''), dateSold: U.toISO(raw.dateSold || ''),
-      totalAfterFees: U.num(raw.totalAfterFees), shippingCost: U.num(raw.shippingCost), notes: String(raw.notes ?? ''),
+      totalAfterFees: U.num(raw.totalAfterFees), shippingCost: U.num(raw.shippingCost), adFee: U.num(raw.adFee), otherCost: U.num(raw.otherCost), otherCostNote: String(raw.otherCostNote ?? ''), notes: String(raw.notes ?? ''),
       listings: normListings(raw.listings),
       brand: String(raw.brand ?? '').trim(), size: String(raw.size ?? '').trim(), color: String(raw.color ?? '').trim(), condition: String(raw.condition ?? '').trim(), material: String(raw.material ?? '').trim(),
       measurements: String(raw.measurements ?? '').trim(), weight: String(raw.weight ?? '').trim(), location: String(raw.location ?? '').trim(), source: String(raw.source ?? '').trim(),
@@ -817,6 +817,8 @@
     { key: 'totalAfterFees', label: 'Total After Fees', type: 'money', total: 'sum', totalLabel: 'Total Made' },
     { key: 'fees', label: 'Fees', type: 'money', computed: true, total: 'sum', get: (r) => Calc.fees(r) },
     { key: 'shippingCost', label: 'Shipping Cost', type: 'money', total: 'sum' },
+    { key: 'adFee', label: 'Ad Fee', type: 'money', total: 'sum' },
+    { key: 'otherCost', label: 'Other Sale Costs', type: 'money', total: 'sum' },
     { key: 'profit', label: 'Profit', type: 'money', computed: true, total: 'sum', get: (r) => Calc.profit(r), render: (r) => { const p = Calc.profit(r); return p === null ? '<span class="muted">—</span>' : `<span class="${p < 0 ? 'neg' : 'pos'}">${esc(U.money(p))}</span>`; } },
     { key: 'color', label: 'Color', type: 'text' },
     { key: 'condition', label: 'Condition', type: 'list', free: true, list: () => uniq([...(S().conditions || []), ...uniqVals('condition')]) },
@@ -1069,6 +1071,14 @@
         <label class="field"><span>Date Sold</span><input type="date" name="dateSold" value="${esc(it.dateSold)}"></label>
         <label class="field"><span>Total After Fees</span><input name="totalAfterFees" inputmode="decimal" value="${numVal(it.totalAfterFees)}"></label>
         <label class="field"><span>Shipping Cost (paid by you)</span><input name="shippingCost" inputmode="decimal" value="${numVal(it.shippingCost)}"></label>
+        <div class="span-2 det-box sale-costs">
+          <div class="lst-head"><b>Other costs of this sale</b><span class="muted small">money you paid to sell it that wasn’t already taken out of the payout</span></div>
+          <div class="form-grid g3">
+            <label class="field"><span>📣 Ad / promotion fee</span><input name="adFee" inputmode="decimal" value="${numVal(it.adFee)}" placeholder="e.g. promoted listing"></label>
+            <label class="field"><span>Other sale costs</span><input name="otherCost" inputmode="decimal" value="${numVal(it.otherCost)}" placeholder="0"></label>
+            <label class="field"><span>What the other costs were</span><input name="otherCostNote" value="${esc(it.otherCostNote || '')}" placeholder="e.g. bump, packaging, card"></label>
+          </div>
+        </div>
         <div class="span-2 det-box">
           <div class="lst-head"><b>Details</b><span class="muted small">used for listing text, labels and “what sells” reports</span></div>
           <div class="form-grid g3">
@@ -1100,7 +1110,7 @@
       ${dl('dlCat', allCats())}${dl('dlPlat', allPlatforms())}${dl('dlBrand', uniqVals('brand'))}${dl('dlSize', uniqVals('size'))}${dl('dlMat', uniq([...uniqVals('material'), ...(S().materials || DEFAULT_SETTINGS.materials)]))}${dl('dlCond', uniq([...(S().conditions || []), ...uniqVals('condition')]))}${dl('dlLoc', uniqVals('location'))}${dl('dlSrc', uniqVals('source'))}`;
     const read = () => {
       const f = (n) => body.querySelector(`[name="${n}"]`).value;
-      return { ...it, name: f('name').trim(), category: f('category').trim().toLowerCase(), sku: f('sku').trim(), purchasePrice: f('purchasePrice').trim() === '' ? null : U.round2(U.num(f('purchasePrice')) ?? 0), sellingPrice: f('sellingPrice').trim() === '' ? null : U.round2(U.num(f('sellingPrice')) ?? 0), status: f('status').toLowerCase(), platform: f('platform').trim().toLowerCase(), datePosted: f('datePosted'), dateSold: f('dateSold'), totalAfterFees: f('totalAfterFees').trim() === '' ? null : U.round2(U.num(f('totalAfterFees')) ?? 0), shippingCost: f('shippingCost').trim() === '' ? null : U.round2(U.num(f('shippingCost')) ?? 0), notes: f('notes') };
+      return { ...it, name: f('name').trim(), category: f('category').trim().toLowerCase(), sku: f('sku').trim(), purchasePrice: f('purchasePrice').trim() === '' ? null : U.round2(U.num(f('purchasePrice')) ?? 0), sellingPrice: f('sellingPrice').trim() === '' ? null : U.round2(U.num(f('sellingPrice')) ?? 0), status: f('status').toLowerCase(), platform: f('platform').trim().toLowerCase(), datePosted: f('datePosted'), dateSold: f('dateSold'), totalAfterFees: f('totalAfterFees').trim() === '' ? null : U.round2(U.num(f('totalAfterFees')) ?? 0), shippingCost: f('shippingCost').trim() === '' ? null : U.round2(U.num(f('shippingCost')) ?? 0), adFee: f('adFee').trim() === '' ? null : U.round2(U.num(f('adFee')) ?? 0), otherCost: f('otherCost').trim() === '' ? null : U.round2(U.num(f('otherCost')) ?? 0), otherCostNote: f('otherCostNote').trim(), notes: f('notes') };
     };
     const calc = () => { const x = read(); const d = Calc.daysActive(x), fe = Calc.fees(x), p = Calc.profit(x); body.querySelector('[data-c=days]').textContent = d ?? '—'; body.querySelector('[data-c=fees]').textContent = fe === null ? '—' : U.money(fe); body.querySelector('[data-c=profit]').textContent = p === null ? '—' : U.money(p); };
     body.addEventListener('input', calc); calc();
@@ -1206,19 +1216,23 @@
     const names = [...(it.listings || []).filter((l) => l.status !== 'removed').map((l) => l.platform), it.platform].filter(Boolean);
     const price = it.sellingPrice || 0;
     let best = null;
-    names.forEach((n) => { const p = profileFor(n); if (!p) return; const e = Calc.platformEstimate(p, price); const keep = e.payout - (e.sellerShip || 0); if (!best || keep > best.keep) best = { p, e, keep }; });
+    names.forEach((n) => { const p = profileFor(n); if (!p) return; const e = Calc.platformEstimate(p, price); const keep = e.payout - (e.sellerShip || 0) - (e.ad || 0); if (!best || keep > best.keep) best = { p, e, keep }; });
     return best;
   }
   function moneyFlow(it) {
     const sold = Calc.isSold(it), price = it.sellingPrice || 0, cost = it.purchasePrice || 0;
     let fees, ship, label;
-    if (sold) { fees = U.round2(price - Calc.net(it)); ship = it.shippingCost || 0; label = 'Profit'; }
-    else { const b = bestEstimate(it); fees = b ? b.e.fees : 0; ship = b ? (b.e.sellerShip || 0) : (it.shippingCost || 0); label = b ? `Estimated profit on ${b.p.name}` : 'Estimated profit (before fees)'; }
-    const profit = U.round2(price - fees - ship - cost);
+    let ad = 0, other = 0, back = 0;
+    if (sold) { fees = U.round2(price - Calc.net(it)); ship = it.shippingCost || 0; ad = +it.adFee || 0; other = +it.otherCost || 0; back = U.round2(Calc.refunded(it) + Calc.returnShip(it)); label = 'Profit'; }
+    else { const b = bestEstimate(it); fees = b ? b.e.fees : 0; ship = b ? (b.e.sellerShip || 0) : (it.shippingCost || 0); ad = b ? (b.e.ad || 0) : 0; label = b ? `Estimated profit on ${b.p.name}` : 'Estimated profit (before fees)'; }
+    const profit = U.round2(price - fees - ship - ad - other - back - cost);
     const steps = [
       { l: sold ? 'Sold for' : 'Listed at', v: price, kind: 'start' },
       { l: sold ? 'Platform fees' : 'Estimated fees', v: -fees },
       { l: 'Your shipping', v: -ship },
+      { l: sold ? 'Ad / promotion' : 'Estimated ad fee', v: -ad },
+      { l: it.otherCostNote ? `Other: ${it.otherCostNote}` : 'Other sale costs', v: -other },
+      { l: 'Refunds & returns', v: -back },
       { l: 'Item cost', v: -cost },
       { l: label, v: profit, kind: 'end' }
     ].filter((x) => x.kind || x.v);
@@ -1349,6 +1363,7 @@
   }
   /* ---- per-site price rule: same price, + $x, or + x%, then optional rounding ---- */
   const ruleOf = (p) => (p && p.priceRule && p.priceRule.mode && p.priceRule.mode !== 'none' ? p.priceRule : null);
+  const adText = (p) => [p.adPct ? `${+p.adPct}% of the sale` : '', p.adFlat ? U.money(+p.adFlat) : ''].filter(Boolean).join(' + ');
   function rulePrice(p, base) {
     if (base == null || base === '' || isNaN(+base)) return base;
     const r = ruleOf(p); let v = +base;
@@ -1518,6 +1533,7 @@
             <label class="field"><span>Order total (what the buyer paid for the items)</span><input name="bTotal" inputmode="decimal" value="${U.round2(list.reduce((a, x) => a + (+x.sellingPrice || 0), 0))}"></label>
             <label class="field"><span>Order payout (after fees)</span><input name="bNet" inputmode="decimal" placeholder="estimated from fees"></label>
             <label class="field"><span>Shipping you paid (whole order)</span><input name="bShip" inputmode="decimal" placeholder="0"></label>
+            <label class="field"><span>📣 Ad / promotion fees (whole order)</span><input name="bAd" inputmode="decimal" placeholder="0"></label>
           </div>
           <label class="field"><span>Split the order between the items</span><select name="bSplit"><option value="price">In proportion to their list prices</option><option value="even">Evenly</option><option value="cost">In proportion to what you paid</option></select></label>
           <div class="bundle-prev" data-bprev></div>
@@ -1530,7 +1546,10 @@
         <label class="field"><span>Sale Price</span><input name="sellingPrice" inputmode="decimal" value="${numVal(it ? listPrice(it, (it.listings || []).find((l) => l.platform === (it.platform || (it.listings || [])[0]?.platform || ''))) : null)}"></label>
         <label class="field"><span>Total After Fees (payout)</span><input name="totalAfterFees" inputmode="decimal" value=""></label>
         <label class="field"><span>Shipping Cost (paid by you)</span><input name="shippingCost" inputmode="decimal" value="${numVal(it?.shippingCost)}"></label>
-        <label class="field"><span>Purchase Price</span><input name="purchasePrice" inputmode="decimal" value="${numVal(it?.purchasePrice)}"></label>` : ''}
+        <label class="field"><span>Purchase Price</span><input name="purchasePrice" inputmode="decimal" value="${numVal(it?.purchasePrice)}"></label>
+        <label class="field"><span>📣 Ad / promotion fee</span><input name="adFee" inputmode="decimal" value="${numVal(it?.adFee)}" placeholder="0"></label>
+        <label class="field"><span>Other sale costs <button type="button" class="linklike" data-ocnote>${it && it.otherCostNote ? 'edit note' : '+ note'}</button></span><input name="otherCost" inputmode="decimal" value="${numVal(it?.otherCost)}" placeholder="0"></label>
+        <label class="field span-2 ${it && it.otherCostNote ? '' : 'hidden'}" data-ocwrap><span>What the other costs were</span><input name="otherCostNote" value="${esc(it?.otherCostNote || '')}" placeholder="e.g. bump, packaging, card"></label>` : ''}
       </div>
       ${single ? '<p class="est-hint" data-est></p><div class="calc-box"><div>Fees<b data-c="fees">—</b></div><div>Profit<b data-c="profit">—</b></div><div>Margin<b data-c="margin">—</b></div></div>' : ''}
       ${dl('dlPlat2', allPlatforms())}`;
@@ -1539,9 +1558,10 @@
     const calc = () => {
       if (!single) return;
       const sp = U.num(f('sellingPrice').value), net = U.num(f('totalAfterFees').value), cost = U.num(f('purchasePrice').value) || 0, ship = U.num(f('shippingCost').value) || 0;
+      const extra = (U.num(f('adFee').value) || 0) + (U.num(f('otherCost').value) || 0);
       const n = net ?? sp ?? 0;
       const fees = sp !== null && net !== null ? sp - net : null;
-      const profit = n - cost - ship;
+      const profit = n - cost - ship - extra;
       body.querySelector('[data-c=fees]').textContent = fees === null ? '—' : U.money(fees);
       body.querySelector('[data-c=profit]').textContent = U.money(profit);
       body.querySelector('[data-c=margin]').textContent = sp ? U.pct(profit / sp) : '—';
@@ -1552,7 +1572,7 @@
       estimate(); calc();
     });
     // estimate payout from the platform's fee settings until the user types their own figure
-    let netTouched = false, shipTouched = false;
+    let netTouched = false, shipTouched = false, adTouched = false;
     const estimate = () => {
       if (!single) return;
       const hint = body.querySelector('[data-est]');
@@ -1565,10 +1585,15 @@
       hint.innerHTML = `<span class="plat-dot" style="--pc:${esc(prof.color)}"></span> Estimated ${esc(prof.name)} fees <b>${U.money(e.fees)}</b> (${U.pct(e.rate)}) → payout <b>${U.money(e.payout)}</b>${e.sellerShip ? ` · your shipping <b>${U.money(e.sellerShip)}</b>` : ''}${netTouched ? ' · using the payout you entered' : ' · filled in below, edit to match your actual payout'}`;
       if (!netTouched) f('totalAfterFees').value = e.payout.toFixed(2);
       if (!shipTouched && e.sellerShip && (f('shippingCost').value.trim() === '' || f('shippingCost').dataset.auto)) { f('shippingCost').value = e.sellerShip.toFixed(2); f('shippingCost').dataset.auto = '1'; }
+      if (!adTouched && (f('adFee').value.trim() === '' || f('adFee').dataset.auto)) {
+        if (e.ad) { f('adFee').value = e.ad.toFixed(2); f('adFee').dataset.auto = '1'; } else if (f('adFee').dataset.auto) { f('adFee').value = ''; delete f('adFee').dataset.auto; }
+      }
+      if (e.ad && !adTouched) hint.insertAdjacentHTML('beforeend', ` · ad fee <b>${U.money(e.ad)}</b> (${esc(adText(prof))})`);
     };
     body.addEventListener('input', (e) => {
       if (e.target.name === 'totalAfterFees') netTouched = e.target.value.trim() !== '';
       if (e.target.name === 'shippingCost') { shipTouched = true; delete e.target.dataset.auto; }
+      if (e.target.name === 'adFee') { adTouched = true; delete e.target.dataset.auto; }
       if (['platform', 'sellingPrice', 'totalAfterFees'].includes(e.target.name)) estimate();
       if (e.target.name === 'bNet') bNetTouched = e.target.value.trim() !== '';
       calc(); bundlePrev();
@@ -1592,9 +1617,9 @@
       const total = U.num(f('bTotal').value) || 0;
       const prof = profileFor(f('platform').value.trim());
       if (!bNetTouched) f('bNet').value = prof ? Calc.platformEstimate(prof, total).payout.toFixed(2) : '';
-      const net = U.num(f('bNet').value) ?? total, ship = U.num(f('bShip').value) || 0, how = f('bSplit').value;
-      const P = splitShares(total, how), N = splitShares(net, how), Sh = splitShares(ship, how);
-      const profit = U.round2(net - ship - list.reduce((a, x) => a + (+x.purchasePrice || 0), 0));
+      const net = U.num(f('bNet').value) ?? total, ship = U.num(f('bShip').value) || 0, ad = U.num(f('bAd').value) || 0, how = f('bSplit').value;
+      const P = splitShares(total, how), N = splitShares(net, how), Sh = splitShares(ship + ad, how);
+      const profit = U.round2(net - ship - ad - list.reduce((a, x) => a + (+x.purchasePrice || 0), 0));
       body.querySelector('[data-bprev]').innerHTML = `<table class="mini-t"><tr><th>Item</th><th class="n">Price share</th><th class="n">Payout</th><th class="n">Profit</th></tr>${list.map((x, i) => `<tr><td>${esc(x.name)}</td><td class="n">${U.money(P[i])}</td><td class="n">${U.money(N[i])}</td><td class="n">${U.money(N[i] - Sh[i] - (+x.purchasePrice || 0))}</td></tr>`).join('')}<tr class="tot"><td>Order</td><td class="n">${U.money(total)}</td><td class="n">${U.money(net)}</td><td class="n">${U.money(profit)}</td></tr></table>`;
     };
     body.addEventListener('change', (e) => { if (['mode', 'bSplit'].includes(e.target.name)) bundlePrev(); });
@@ -1609,7 +1634,7 @@
       if (v != null) { f('sellingPrice').value = numVal(v); f('sellingPrice').dispatchEvent(new Event('input', { bubbles: true })); priceTyped = false; }
     };
     if (f('platform')) f('platform').addEventListener('change', () => { sitePrice(); });
-    body.addEventListener('click', (e) => { const b = e.target.closest('[data-plat]'); if (b) { f('platform').value = platformLabel(b.dataset.plat); sitePrice(); estimate(); calc(); } });
+    body.addEventListener('click', (e) => { if (e.target.closest('[data-ocnote]')) { const w = body.querySelector('[data-ocwrap]'); w.classList.remove('hidden'); w.querySelector('input').focus(); return; } const b = e.target.closest('[data-plat]'); if (b) { f('platform').value = platformLabel(b.dataset.plat); sitePrice(); estimate(); calc(); } });
     // offers on this item → one tap fills the price
     if (single && it && (it.offers || []).some((o) => o.status !== 'declined')) {
       const box = document.createElement('div'); box.className = 'offer-fill';
@@ -1634,16 +1659,16 @@
     const dateSold = f('dateSold').value || U.todayISO();
     if (single) {
       const t = target;
-      const patch = { status: 'sold', platform, dateSold, sellingPrice: f('sellingPrice').value.trim() === '' ? t.sellingPrice : U.round2(U.num(f('sellingPrice').value) ?? 0), totalAfterFees: f('totalAfterFees').value.trim() === '' ? null : U.round2(U.num(f('totalAfterFees').value) ?? 0), shippingCost: f('shippingCost').value.trim() === '' ? null : U.round2(U.num(f('shippingCost').value) ?? 0), purchasePrice: f('purchasePrice').value.trim() === '' ? t.purchasePrice : U.round2(U.num(f('purchasePrice').value) ?? 0) };
+      const patch = { status: 'sold', platform, dateSold, sellingPrice: f('sellingPrice').value.trim() === '' ? t.sellingPrice : U.round2(U.num(f('sellingPrice').value) ?? 0), totalAfterFees: f('totalAfterFees').value.trim() === '' ? null : U.round2(U.num(f('totalAfterFees').value) ?? 0), shippingCost: f('shippingCost').value.trim() === '' ? null : U.round2(U.num(f('shippingCost').value) ?? 0), adFee: f('adFee').value.trim() === '' ? null : U.round2(U.num(f('adFee').value) ?? 0), otherCost: f('otherCost').value.trim() === '' ? null : U.round2(U.num(f('otherCost').value) ?? 0), otherCostNote: f('otherCostNote').value.trim(), purchasePrice: f('purchasePrice').value.trim() === '' ? t.purchasePrice : U.round2(U.num(f('purchasePrice').value) ?? 0) };
       commit('items', [{ id: t.id, after: markListingsSold({ ...U.clone(t), ...patch }) }], { label: 'record sale' });
       if (!Calc.isSold(t)) celebrateSale([findItem(t.id)]);
       if (needsDelist(findItem(t.id))) setTimeout(() => delistChecklist(findItem(t.id)), S().celebrate === false ? 200 : 2500);
       if (t.location) setTimeout(() => U.toast(`📦 Pull it from ${t.location}`, 'ok', { ms: 8000 }), 1200);
     } else if (f('mode') && body.querySelector('[name=mode]:checked').value === 'bundle') {
-      const total = U.num(f('bTotal').value) || 0, net = U.num(f('bNet').value) ?? total, ship = U.num(f('bShip').value) || 0, how = f('bSplit').value;
-      const P = splitShares(total, how), N = splitShares(net, how), Sh = splitShares(ship, how);
+      const total = U.num(f('bTotal').value) || 0, net = U.num(f('bNet').value) ?? total, ship = U.num(f('bShip').value) || 0, ad = U.num(f('bAd').value) || 0, how = f('bSplit').value;
+      const P = splitShares(total, how), N = splitShares(net, how), Sh = splitShares(ship, how), Ad = splitShares(ad, how);
       const orderId = 'ord-' + U.uid().slice(0, 8);
-      commit('items', list.map((x, i) => ({ id: x.id, after: markListingsSold({ ...U.clone(x), status: 'sold', platform: platform || x.platform || ((x.listings || [])[0] || {}).platform || '', dateSold, sellingPrice: P[i], totalAfterFees: N[i], shippingCost: Sh[i], orderId, orderSize: list.length }) })), { label: `bundle sale (${list.length} items)` });
+      commit('items', list.map((x, i) => ({ id: x.id, after: markListingsSold({ ...U.clone(x), status: 'sold', platform: platform || x.platform || ((x.listings || [])[0] || {}).platform || '', dateSold, sellingPrice: P[i], totalAfterFees: N[i], shippingCost: Sh[i], adFee: ad ? Ad[i] : (x.adFee ?? null), orderId, orderSize: list.length }) })), { label: `bundle sale (${list.length} items)` });
       celebrateSale(list.filter((x) => !Calc.isSold(x)).map((x) => findItem(x.id)));
       const bins = uniq(list.map((x) => x.location).filter(Boolean));
       if (bins.length) setTimeout(() => U.toast(`📦 Pull them from ${bins.join(', ')}`, 'ok', { ms: 9000 }), 1200);
@@ -1658,6 +1683,7 @@
           const e = Calc.platformEstimate(prof, after.sellingPrice);
           after.totalAfterFees = e.payout;
           if (after.shippingCost == null && e.sellerShip) after.shippingCost = e.sellerShip;
+          if (after.adFee == null && e.ad) after.adFee = e.ad;
         }
         return { id: x.id, after: markListingsSold(after) };
       }), { label: 'mark sold' });
@@ -2399,6 +2425,12 @@
         <label class="field span-2"><span>Description style for this site (optional)</span><textarea name="tplDesc" rows="3" placeholder="Blank = the main description template. Placeholders like {brand} {size} {condition} work here too.">${esc(cur.tplDesc || '')}</textarea></label>
         <label class="field span-2"><span>Sign-off added to the end of the description</span><input name="signOff" value="${esc(cur.signOff || '')}" placeholder="e.g. Bundle 2+ items and save! Offers welcome 💕"></label>
       </div>
+      <h4 class="sec">📣 Ads / promoted listings on this site</h4>
+      <div class="form-grid g3">
+        <label class="field"><span>Ad rate (% of the sale)</span><input name="adPct" inputmode="decimal" value="${cur.adPct != null && cur.adPct !== '' ? esc(cur.adPct) : ''}" placeholder="e.g. 5"></label>
+        <label class="field"><span>Plus a flat amount ($)</span><input name="adFlat" inputmode="decimal" value="${cur.adFlat != null && cur.adFlat !== '' ? esc(cur.adFlat) : ''}" placeholder="0"></label>
+      </div>
+      <p class="muted small">If you usually promote listings here, the ad fee is filled in for you when you record a sale (you can still change it). Leave blank if you don’t promote on this site. Only use this for ad fees that are <b>not</b> already taken out of the payout.</p>
       <h4 class="sec">Notes</h4>
       <div class="form-grid">
         <label class="field span-2"><span>Notes</span><textarea name="notes" rows="3">${esc(cur.notes)}</textarea></label>
@@ -2433,7 +2465,8 @@
       shopUrl: f('shopUrl').value.trim() ? U.normUrl(f('shopUrl').value) : '', handle: f('handle').value.trim(),
       loginUrl: f('loginUrl').value.trim() ? U.normUrl(f('loginUrl').value) : '', loginEmail: f('loginEmail').value.trim(), xl: f('xl').checked,
       priceRule: { mode: f('prMode').value, amount: numOr('prAmount', 0), round: f('prRound').value },
-      tplTitle: f('tplTitle').value.trim(), tplDesc: f('tplDesc').value.trim(), signOff: f('signOff').value.trim()
+      tplTitle: f('tplTitle').value.trim(), tplDesc: f('tplDesc').value.trim(), signOff: f('signOff').value.trim(),
+      adPct: f('adPct').value.trim() === '' ? null : U.num(f('adPct').value), adFlat: f('adFlat').value.trim() === '' ? null : U.num(f('adFlat').value)
     });
     const example = () => {
       const p2 = read();
@@ -3193,7 +3226,7 @@
     $('#kpis').innerHTML = [
       kpi('Gross sales', U.money0(m.gross), `${m.soldCount} item${m.soldCount === 1 ? '' : 's'} sold`, 'var(--sold)', false, { delta: dl('gross'), spark: sp('gross', 'var(--sold)'), count: m.gross }),
       kpi('Net after fees', U.money0(m.net), `${U.money0(m.fees)} in fees`, 'var(--ink-3)', false, { delta: dl('net'), spark: sp('net', 'var(--ink-3)'), count: m.net }),
-      kpi('Net profit', U.money0(m.netProfit), `After ${U.money0(m.cogs + m.shipping)} COGS/shipping & ${U.money0(m.expenseTotal)} expenses`, m.netProfit < 0 ? 'var(--danger)' : 'var(--gold-2)', m.netProfit < 0, { delta: dl('netProfit'), spark: sp('profit', 'var(--gold-2)'), count: m.netProfit }),
+      kpi('Net profit', U.money0(m.netProfit), `After ${U.money0(m.cogs + m.shipping + (m.saleCosts || 0))} COGS/shipping${m.saleCosts ? '/ads' : ''} & ${U.money0(m.expenseTotal)} expenses`, m.netProfit < 0 ? 'var(--danger)' : 'var(--gold-2)', m.netProfit < 0, { delta: dl('netProfit'), spark: sp('profit', 'var(--gold-2)'), count: m.netProfit }),
       kpi('Est. taxes', U.money0(m.totalTax), `${U.money0(m.afterTax)} after tax`, 'var(--pending)', false, { count: m.totalTax }),
       kpi('Inventory at cost', U.money0(m.invCost), `${m.assets.length} items in stock (asset)`, 'var(--fresh)', false, { count: m.invCost }),
       kpi('Inventory at list', U.money0(m.invRetail), `${U.money0(m.invPotential)} potential profit`, 'var(--ink)', false, { count: m.invRetail }),
@@ -3277,6 +3310,8 @@
           <tr class="hdr"><td>Cost of sales</td><td></td></tr>
           ${row('Cost of goods sold (purchase price)', -m.cogs, 'sub')}
           ${row('Shipping costs', -m.shipping, 'sub')}
+          ${m.adFees ? row('Ad / promotion fees', -m.adFees, 'sub') : ''}
+          ${m.otherSaleCosts ? row('Other selling costs', -m.otherSaleCosts, 'sub') : ''}
           ${m.refunds ? row('Refunds &amp; return shipping', -m.refunds, 'sub') : ''}
           ${row('Gross profit', m.grossProfit, 'strong')}
           <tr class="hdr"><td>Operating expenses</td><td></td></tr>
@@ -3645,6 +3680,7 @@
     if (cols.includes('dateSold') || cols.includes('status')) after.dateSold = r.dateSold || (after.status === 'sold' ? existing.dateSold : '');
     if (r.platform) after.platform = r.platform;
     if (cols.includes('shippingCost') && r.shippingCost !== null && r.shippingCost !== undefined) after.shippingCost = r.shippingCost;
+    ['adFee', 'otherCost'].forEach((k) => { if (cols.includes(k) && r[k] !== null && r[k] !== undefined) after[k] = r[k]; });
     if (r.notes) after.notes = r.notes;
     const L = (existing.listings || []).map((l) => ({ ...l }));
     (r.listings || []).forEach((l) => {
@@ -3741,7 +3777,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.11.28i';
+  const APP_VERSION = '2026.12.01';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
@@ -3888,6 +3924,7 @@
     if (ensurePlatformProfiles()) saveSettings();
     if (!S().colsV3) { S().hiddenCols = uniq([...(S().hiddenCols || []), 'minPrice', 'color', 'condition', 'material', 'measurements', 'weight', 'source', 'purchaseDate']); S().colsV3 = true; saveSettings(); }
     // Material (new field): column starts hidden (Columns → Material shows it), and listing descriptions get a Material line
+    if (!S().colsAd) { S().hiddenCols = uniq([...(S().hiddenCols || []), 'otherCost']); S().colsAd = true; saveSettings(); }
     if (!S().colsMat) { S().hiddenCols = uniq([...(S().hiddenCols || []), 'material']); S().colsMat = true; saveSettings(); }
     if (!S().tplMat && S().templates && typeof S().templates.description === 'string') {
       const d = S().templates.description;
