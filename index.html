@@ -404,10 +404,13 @@
           </div>
           <div class="card">
             <h3>Taxes</h3>
-            <label class="field"><span>Estimated income tax rate (%)</span><input type="number" id="setIncomeTax" step="0.1" min="0" /></label>
-            <label class="field"><span>Self-employment tax rate (%)</span><input type="number" id="setSETax" step="0.1" min="0" /></label>
-            <label class="field"><span>Sales tax rate you collect (%) — leave 0 if marketplaces collect it</span><input type="number" id="setSalesTax" step="0.01" min="0" /></label>
-            <p class="muted small">These are estimates for planning only — confirm actual liability with a tax professional.</p>
+            <div><label class="field"><span>Income tax rate (%) — federal plus your state’s</span><input type="number" id="setIncomeTax" step="0.1" min="0" /></label>
+            <p class="muted small" style="margin-top:-4px">Florida has no state income tax, so use just your federal rate (your federal tax bracket, e.g. 10% or 12%).</p></div>
+            <div><label class="field"><span>Self-employment tax rate (%) — Social Security &amp; Medicare</span><input type="number" id="setSETax" step="0.1" min="0" /></label>
+            <p class="muted small" style="margin-top:-4px">15.3% everywhere in the US, Florida included. It applies once profit for the year reaches $400.</p></div>
+            <div><label class="field"><span>Sales tax rate you collect yourself (%)</span><input type="number" id="setSalesTax" step="0.01" min="0" /></label>
+            <p class="muted small" style="margin-top:-4px">Leave 0 if you only sell on Poshmark, Depop, eBay, Mercari or Curtsy — they collect and pay sales tax for you. Only in-person or direct sales need your own sales tax.</p></div>
+            <p class="muted small">The sites don’t take income tax out of your payouts, so these estimates show what to set aside. Planning only — confirm with a tax professional.</p>
           </div>
           <div class="card" id="securityCard">
             <h3>🔒 Security</h3>
