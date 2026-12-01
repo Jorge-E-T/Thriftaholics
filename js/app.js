@@ -84,7 +84,7 @@
   }
   /* Each shared setting remembers when it last changed (settings._ts), so sync can merge the two
      devices' settings one by one instead of the newest copy replacing everything. */
-  const SETTINGS_LOCAL = new Set(['sync', 'cloud', 'yourName', 'viewMode', 'theme', 'tableHeights', 'rowSize', 'invSort', 'invHideSold', 'invGroupSku', 'invSortSku', 'ordSort', 'expSort', 'mileSort', 'hiddenCols', 'backupSnoozeUntil', 'updatedAt', '_ts']);
+  const SETTINGS_LOCAL = new Set(['sync', 'cloud', 'yourName', 'viewMode', 'theme', 'tableHeights', 'rowSize', 'invSort', 'invHideSold', 'invGroupSku', 'invSortSku', 'ordSort', 'expSort', 'mileSort', 'dashRange', 'repRange', 'hiddenCols', 'backupSnoozeUntil', 'updatedAt', '_ts']);
   let settingsBase = {};
   function settingsBaseline() { settingsBase = {}; for (const [k, v] of Object.entries(state.settings || {})) if (!SETTINGS_LOCAL.has(k)) settingsBase[k] = JSON.stringify(v); }
   function stampSettings() {
@@ -3318,6 +3318,14 @@
   /* =========================================================
      REPORTS
      ========================================================= */
+  // the chosen periods on the Overview and Reports are remembered on this device (presets like Year to date stay relative to today)
+  function paintRanges() {
+    const pick = (sel, v) => { const el = $(sel); if (el && v != null && [...el.options].some((o) => o.value === v)) el.value = v; };
+    pick('#dashRange', S().dashRange || 'all');
+    const rr = S().repRange;
+    if (rr) { pick('#repPreset', rr.preset ?? 'all'); if (!rr.preset) { $('#repFrom').value = rr.from || ''; $('#repTo').value = rr.to || ''; } }
+    else pick('#repPreset', 'all');
+  }
   function reportRange() {
     const preset = $('#repPreset').value;
     if (preset) { const r = U.rangePreset(preset); return r; }
@@ -3808,7 +3816,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.12.01b';
+  const APP_VERSION = '2026.12.01c';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
@@ -3952,6 +3960,7 @@
   function applySettingsToUI() {
     applyTheme();
     paintHideSold(); paintGroupSku(); // remembered button states, painted once the settings are loaded
+    paintRanges();
     if (ensurePlatformProfiles()) saveSettings();
     if (!S().colsV3) { S().hiddenCols = uniq([...(S().hiddenCols || []), 'minPrice', 'color', 'condition', 'material', 'measurements', 'weight', 'source', 'purchaseDate']); S().colsV3 = true; saveSettings(); }
     // Material (new field): column starts hidden (Columns → Material shows it), and listing descriptions get a Material line
@@ -4407,9 +4416,10 @@
     window.addEventListener('drop', (e) => { if (!e.defaultPrevented) { e.preventDefault(); if (Store.unlocked && e.dataTransfer && e.dataTransfer.files.length) U.toast('Drop the image onto an item row (or its photo box).'); } });
 
     $$('.tab').forEach((t) => (t.onclick = () => showView(t.dataset.view)));
-    $('#dashRange').onchange = renderDashboard;
-    $('#repPreset').onchange = renderReport;
-    ['#repFrom', '#repTo'].forEach((s) => $(s).addEventListener('change', () => { $('#repPreset').value = ''; renderReport(); }));
+    $('#dashRange').onchange = () => { S().dashRange = $('#dashRange').value; saveSettings(); renderDashboard(); };
+    const saveRep = () => { S().repRange = { preset: $('#repPreset').value, from: $('#repPreset').value ? '' : $('#repFrom').value, to: $('#repPreset').value ? '' : $('#repTo').value }; saveSettings(); };
+    $('#repPreset').onchange = () => { saveRep(); renderReport(); };
+    ['#repFrom', '#repTo'].forEach((s) => $(s).addEventListener('change', () => { $('#repPreset').value = ''; saveRep(); renderReport(); }));
     document.addEventListener('click', (e) => {
       const g = e.target.closest('[data-goto]'); if (g) { showView(g.dataset.goto); return; }
       const gf = e.target.closest('[data-goto-filter]');

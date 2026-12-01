@@ -352,6 +352,9 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.01c', d: 'Dec 1, 2026', items: [
+      ['📅', 'Your period is remembered', 'The period you pick on the Overview (like Year to date) and on Reports now stays picked when you reopen the app or after an update, on each device.']
+    ] },
     { v: '2026.12.01b', d: 'Dec 1, 2026', items: [
       ['🔗', 'Pick the shop for the QR code', 'Settings → Monthly goals → Packing slips & thank-you cards: the QR code can go to the shop on the site the item sold on, always one shop you choose (Poshmark, Depop, eBay, Mercari, Curtsy…), or another link.']
     ] },
