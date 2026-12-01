@@ -282,9 +282,16 @@
         { t: 'steps', h: 'Mark an item sold', items: [
           ['Click the ✓ Mark sold button', 'On the item’s row, in its details, or select several and use <b>Mark sold…</b>. You can also record a sale from Orders & Sales → <b>+ Record sale</b>.'],
           ['Pick the platform and price', 'The app estimates the fees from that platform’s settings and fills in <b>Total after fees</b> (and your shipping, if you pay it).'],
-          ['Check the payout', 'Edit the after-fees total to match what the site actually paid you — that’s what profit is based on.'],
+          ['Check the payout', 'Edit <b>Total After Fees — your actual payout</b> to match what the site actually paid you. That’s what profit is based on.'],
           ['Add ad and other costs', 'Paid to promote the listing? Put it in <b>📣 Ad / promotion fee</b> — not in shipping. Anything else you paid to make the sale goes in <b>Other sale costs</b> (tap <b>+ note</b> to say what it was). Only add costs that weren’t already taken out of the payout. If you promote on a site all the time, set its ad rate on the Platforms tab (Edit → 📣 Ads / promoted listings) and the fee fills in by itself.'],
           ['Enjoy the moment', 'Dollar bills burst across the screen with a SOLD! badge showing price and profit. Turn it off or preview it in Settings → Business.']
+        ] },
+        { t: 'grid', h: '💵 Selling price, payout and the buyer’s sales tax', items: [
+          ['🏷️', 'Selling Price', 'The price of the item — what the buyer agreed to pay for it, <b>without</b> the sales tax the site adds at checkout.'],
+          ['💵', 'Total After Fees (your actual payout)', 'What the site actually pays you for the sale, after it takes its fees. The app fills in an estimate; change it to the real number the site shows in the sale details. Profit is worked out from this number.'],
+          ['🧾', 'The buyer’s sales tax', 'The site adds sales tax on top for the buyer and sends it to the state. It is <b>not</b> your income and <b>not</b> your cost, so don’t type it anywhere.'],
+          ['🪙', 'Fees charged on that tax', 'Some sites work out their fee on the buyer’s whole total, tax included — eBay, Depop (processing), Facebook Marketplace, Etsy (processing) and Whatnot (processing). That costs you a few cents per sale. The estimate shows it as “includes about $0.12 of fee on the buyer’s sales tax”, and your actual payout already has it taken off — so your profit is the real number.'],
+          ['⚙️', 'Changing it', 'Platforms → Edit → <b>Sales tax the buyer pays</b>: tick whether the selling fee and/or processing is charged on the tax, and the typical tax rate (7.5% is the US average; buyers in different states pay different rates).']
         ] },
         { t: 'grid', h: 'Orders & Sales tab', items: [
           ['📋', 'Every sale', 'Price, fees, profit, margin and days to sell, with totals.'],
@@ -451,6 +458,7 @@
           ['📅', 'Quarterly estimates', 'Due dates, estimated tax per quarter and what you paid. Reminders arrive N days before each due date.'],
           ['🧾', '1099-K check', 'Sales by platform per year. Federal threshold: over $20,000 <b>and</b> over 200 transactions.'],
           ['⚙️', 'Your rates', 'Settings → Taxes: income tax rate, self-employment rate and any sales tax you collect yourself.'],
+          ['🌴', 'Selling from Florida', 'Florida has no state income tax, so the income tax rate is just your federal rate. Self-employment tax (15.3%) is federal and still applies. The selling sites collect sales tax from buyers and pay it for you, so leave the sales tax rate at 0 unless you sell in person or directly. The sites don’t take income tax out of your payouts — set aside what the Taxes estimate shows.'],
           ['🔍', 'What sells', 'Performance by brand, size, category and source — sell-through, days to sell, profit and ROI.']
         ] },
         { t: 'note', kind: 'warn', html: 'Tax figures are estimates from the numbers you enter, for planning only — not tax advice.' }

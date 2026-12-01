@@ -352,6 +352,13 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.01f', d: 'Dec 1, 2026', items: [
+      ['🪙', 'Fees on the buyer’s sales tax', 'eBay, Depop, Facebook Marketplace, Etsy and Whatnot charge part of their fee on the sales tax the buyer pays. Estimates now include it and show how much it is, so the payout and profit you see are the real numbers.'],
+      ['💵', 'Clearer money boxes', 'Recording a sale now says what goes where: Selling Price (item price, without the buyer’s tax) and Total After Fees — your actual payout.']
+    ] },
+    { v: '2026.12.01e', d: 'Dec 1, 2026', items: [
+      ['🌴', 'Clearer tax settings', 'Settings → Taxes explains each rate: Florida has no state income tax (use just your federal rate), self-employment tax is 15.3% everywhere, and the selling sites collect sales tax for you.']
+    ] },
     { v: '2026.12.01d', d: 'Dec 1, 2026', items: [
       ['🔒', 'New Security section', 'Settings → 🔒 Security now holds everything about locking: how this device opens, Change password, auto-lock and forgot-password help.'],
       ['👆', 'Open without typing your password', 'Each device picks: 🔑 Password every time, 👆 Fingerprint or face (or Windows Hello on a PC), or 🔓 Stay open. Changing your password keeps them working.']

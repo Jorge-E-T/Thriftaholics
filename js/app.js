@@ -1064,12 +1064,12 @@
         <label class="field"><span>Category</span><input name="category" list="dlCat" value="${esc(it.category)}"></label>
         <label class="field"><span>SKU</span><input name="sku" value="${esc(it.sku)}"><small class="sku-warn" data-skuwarn="${esc(it.id)}">${esc(skuDupNote(it.sku, it.id))}</small></label>
         <label class="field"><span>Purchase Price</span><input name="purchasePrice" inputmode="decimal" value="${numVal(it.purchasePrice)}"></label>
-        <label class="field"><span>Selling Price</span><input name="sellingPrice" inputmode="decimal" value="${numVal(it.sellingPrice)}"></label>
+        <label class="field"><span>Selling Price <small class="muted">(no tax)</small></span><input name="sellingPrice" inputmode="decimal" value="${numVal(it.sellingPrice)}"></label>
         <label class="field"><span>Status</span><select name="status">${listOptions(allStatuses(), it.status)}</select></label>
         <label class="field"><span>Platform it sold</span><input name="platform" list="dlPlat" value="${esc(it.platform)}"></label>
         <label class="field"><span>Date Posted</span><input type="date" name="datePosted" value="${esc(it.datePosted)}"></label>
         <label class="field"><span>Date Sold</span><input type="date" name="dateSold" value="${esc(it.dateSold)}"></label>
-        <label class="field"><span>Total After Fees</span><input name="totalAfterFees" inputmode="decimal" value="${numVal(it.totalAfterFees)}"></label>
+        <label class="field"><span>Total After Fees <small class="muted">(actual payout)</small></span><input name="totalAfterFees" inputmode="decimal" value="${numVal(it.totalAfterFees)}"></label>
         <label class="field"><span>Shipping Cost (paid by you)</span><input name="shippingCost" inputmode="decimal" value="${numVal(it.shippingCost)}"></label>
         <div class="span-2 det-box sale-costs">
           <div class="lst-head"><b>Other costs of this sale</b><span class="muted small">money you paid to sell it that wasn’t already taken out of the payout</span></div>
@@ -1543,8 +1543,8 @@
         <label class="field"><span>Platform it sold</span><input name="platform" list="dlPlat2" value="${esc(platformLabel(it?.platform || (it?.listings || [])[0]?.platform || ''))}"></label>
         <label class="field"><span>Date Sold</span><input type="date" name="dateSold" value="${U.todayISO()}"></label>
         ${single ? `
-        <label class="field"><span>Sale Price</span><input name="sellingPrice" inputmode="decimal" value="${numVal(it ? listPrice(it, (it.listings || []).find((l) => l.platform === (it.platform || (it.listings || [])[0]?.platform || ''))) : null)}"></label>
-        <label class="field"><span>Total After Fees (payout)</span><input name="totalAfterFees" inputmode="decimal" value=""></label>
+        <label class="field"><span>Selling Price <small class="muted">(item only, no tax)</small></span><input name="sellingPrice" inputmode="decimal" value="${numVal(it ? listPrice(it, (it.listings || []).find((l) => l.platform === (it.platform || (it.listings || [])[0]?.platform || ''))) : null)}"></label>
+        <label class="field"><span>Total After Fees — your actual payout <small class="muted">(what the site pays you)</small></span><input name="totalAfterFees" inputmode="decimal" value=""></label>
         <label class="field"><span>Shipping Cost (paid by you)</span><input name="shippingCost" inputmode="decimal" value="${numVal(it?.shippingCost)}"></label>
         <label class="field"><span>Purchase Price</span><input name="purchasePrice" inputmode="decimal" value="${numVal(it?.purchasePrice)}"></label>
         <label class="field"><span>📣 Ad / promotion fee</span><input name="adFee" inputmode="decimal" value="${numVal(it?.adFee)}" placeholder="0"></label>
@@ -1582,7 +1582,7 @@
       if (!prof) { hint.innerHTML = pname ? `No fee settings for “${esc(pname)}” yet — add them on the Platforms tab to get estimates.` : ''; return; }
       if (sp === null) { hint.textContent = ''; return; }
       const e = Calc.platformEstimate(prof, sp);
-      hint.innerHTML = `<span class="plat-dot" style="--pc:${esc(prof.color)}"></span> Estimated ${esc(prof.name)} fees <b>${U.money(e.fees)}</b> (${U.pct(e.rate)}) → payout <b>${U.money(e.payout)}</b>${e.sellerShip ? ` · your shipping <b>${U.money(e.sellerShip)}</b>` : ''}${netTouched ? ' · using the payout you entered' : ' · filled in below, edit to match your actual payout'}`;
+      hint.innerHTML = `<span class="plat-dot" style="--pc:${esc(prof.color)}"></span> Estimated ${esc(prof.name)} fees <b>${U.money(e.fees)}</b> (${U.pct(e.rate)})${e.taxFee ? ` <span class="muted">(includes about ${U.money(e.taxFee)} of fee on the buyer’s ~${+e.taxPct}% sales tax)</span>` : ''} → payout <b>${U.money(e.payout)}</b>${e.sellerShip ? ` · your shipping <b>${U.money(e.sellerShip)}</b>` : ''}${netTouched ? ' · using the payout you entered' : ' · filled in below, edit to match your actual payout'}`;
       if (!netTouched) f('totalAfterFees').value = e.payout.toFixed(2);
       if (!shipTouched && e.sellerShip && (f('shippingCost').value.trim() === '' || f('shippingCost').dataset.auto)) { f('shippingCost').value = e.sellerShip.toFixed(2); f('shippingCost').dataset.auto = '1'; }
       if (!adTouched && (f('adFee').value.trim() === '' || f('adFee').dataset.auto)) {
@@ -1860,26 +1860,26 @@
   const PLATFORM_PRESETS = {
     poshmark: { name: 'Poshmark', loginUrl: 'https://poshmark.com/login', color: '#8c2f39', url: 'https://poshmark.com', sellUrl: 'https://poshmark.com/create-listing', titleMax: 80,  feePct: 20, smallThreshold: 15, smallFlat: 2.95, shipPaidBy: 'buyer', shipCharge: 6.49, checked: C,
       notes: 'Flat $2.95 on sales under $15; 20% on $15 and up, on the sale price only. No separate processing fee. The buyer pays the prepaid USPS label ($6.49, up to 5 lb). You pay the upgrade for heavier boxes (+$5 for 5–10 lb, +$10 for 10–15 lb) and any shipping discount you offer — enter those under “My extra shipping cost”.' },
-    depop: { name: 'Depop', loginUrl: 'https://www.depop.com/login/', color: '#d1492e', url: 'https://www.depop.com', sellUrl: 'https://www.depop.com/products/create/', noTitle: true, descMax: 1000, hashtags: 5,  feePct: 0, procPct: 3.3, procFixed: 0.45, feeOnShipping: true, procOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    depop: { name: 'Depop', loginUrl: 'https://www.depop.com/login/', color: '#d1492e', url: 'https://www.depop.com', sellUrl: 'https://www.depop.com/products/create/', noTitle: true, descMax: 1000, hashtags: 5,  feePct: 0, procPct: 3.3, procFixed: 0.45, feeOnShipping: true, procOnShipping: true, shipPaidBy: 'buyer', procOnTax: true, checked: C,
       notes: 'US: no selling fee. Payment processing 3.3% + $0.45 on the full order (item + shipping + tax). Boosted listings cost 12% of a boosted sale — add it under Additional costs if you boost. Buyers pay a separate marketplace fee that doesn’t come out of your payout.' },
-    ebay: { name: 'eBay', loginUrl: 'https://signin.ebay.com/', color: '#3a6ea5', url: 'https://www.ebay.com', sellUrl: 'https://www.ebay.com/sl/sell', titleMax: 80,  feePct: 13.6, feeFixed: 0.40, smallThreshold: 10.01, smallFixed: 0.30, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    ebay: { name: 'eBay', loginUrl: 'https://signin.ebay.com/', color: '#3a6ea5', url: 'https://www.ebay.com', sellUrl: 'https://www.ebay.com/sl/sell', titleMax: 80,  feePct: 13.6, feeFixed: 0.40, smallThreshold: 10.01, smallFixed: 0.30, feeOnShipping: true, shipPaidBy: 'buyer', feeOnTax: true, checked: C,
       notes: 'Most categories incl. clothing, shoes & accessories, no Store: 13.6% of the order total (item + shipping + tax) up to $7,500 (2.35% above), plus $0.40 per order ($0.30 on orders of $10 or less). Processing is included. Athletic sneakers $150+: 8% with no per-order fee. 250 free listings a month, then $0.35 each. Store plans and some categories differ.' },
     mercari: { name: 'Mercari', loginUrl: 'https://www.mercari.com/login/', color: '#7b4fa0', url: 'https://www.mercari.com', sellUrl: 'https://www.mercari.com/sell/', titleMax: 80,  feePct: 10, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
       notes: '10% selling fee on the item price + the shipping the buyer pays. No seller processing fee. Buyers pay a separate buyer-protection fee. Instant Pay cash-outs cost $3 (standard direct deposit is free).' },
     curtsy: { name: 'Curtsy', loginUrl: 'https://curtsyapp.com/login', color: '#d6457f', url: 'https://curtsyapp.com', sellUrl: 'https://curtsyapp.com', titleMax: 80, feePct: 20, smallThreshold: 15, smallFlat: 3, shipPaidBy: 'buyer', checked: C,
       notes: '20% of the sale price, or a flat $3 on items under $15 (as published by third-party guides — Curtsy shows the exact fee when you post). Listings are made in the Curtsy phone app. The buyer usually pays shipping unless you turn on free shipping.' },
-    'facebook marketplace': { name: 'Facebook Marketplace', loginUrl: 'https://www.facebook.com/login', color: '#1f6fd1', url: 'https://www.facebook.com/marketplace', sellUrl: 'https://www.facebook.com/marketplace/create/item',  feePct: 10, feeMin: 0.80, feeOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    'facebook marketplace': { name: 'Facebook Marketplace', loginUrl: 'https://www.facebook.com/login', color: '#1f6fd1', url: 'https://www.facebook.com/marketplace', sellUrl: 'https://www.facebook.com/marketplace/create/item',  feePct: 10, feeMin: 0.80, feeOnShipping: true, shipPaidBy: 'buyer', feeOnTax: true, checked: C,
       notes: 'Shipped (checkout) orders: 10% of the order total, minimum $0.80; processing is included. Local pickup paid in person is free — create a separate “Facebook local” platform with 0% if you sell both ways.' },
     vinted: { name: 'Vinted', color: '#1f7a5c', url: 'https://www.vinted.com', sellUrl: 'https://www.vinted.com/items/new',  feePct: 0, shipPaidBy: 'buyer', checked: C,
       notes: 'No seller fees in the US — you keep the full item price. The buyer pays the Vinted fee (about 5% + $0.70) and the shipping label. Optional Bumps / Closet spotlight are paid promotions.' },
     amazon: { name: 'Amazon', color: '#e88a00', url: 'https://sellercentral.amazon.com', feePct: 17, feeTiers: [{ max: 15, pct: 5 }, { max: 20, pct: 10 }], feeMin: 0.30, feeOnShipping: true, shipPaidBy: 'varies', checked: C,
       extras: [{ id: 'amz-indiv', label: 'Individual plan — per item sold', amount: 0.99, kind: 'order' }],
       notes: 'Clothing & Accessories referral fee: 5% if the total (item + shipping you charge) is $15 or less, 10% from $15 to $20, 17% above $20; $0.30 minimum. Processing is included. Individual plan: +$0.99 per item sold. Professional plan: $39.99/month instead — delete the $0.99 cost and add $39.99 per month. Most other categories are 15%. FBA fulfillment and storage fees are extra.' },
-    etsy: { name: 'Etsy', loginUrl: 'https://www.etsy.com/signin', color: '#f1641e', url: 'https://www.etsy.com', sellUrl: 'https://www.etsy.com/your/shops/me/tools/listings/create', titleMax: 140,  feePct: 6.5, feeOnShipping: true, procPct: 3, procFixed: 0.25, procOnShipping: true, listingFee: 0.20, shipPaidBy: 'buyer', checked: C,
+    etsy: { name: 'Etsy', loginUrl: 'https://www.etsy.com/signin', color: '#f1641e', url: 'https://www.etsy.com', sellUrl: 'https://www.etsy.com/your/shops/me/tools/listings/create', titleMax: 140,  feePct: 6.5, feeOnShipping: true, procPct: 3, procFixed: 0.25, procOnShipping: true, listingFee: 0.20, shipPaidBy: 'buyer', procOnTax: true, checked: C,
       notes: 'US: $0.20 to list (renews every 4 months or when it sells), 6.5% transaction fee on item + shipping + gift wrap, and payment processing of 3% + $0.25 on the order total. Offsite Ads add 15% (12% if you sold $10k+ in the last year) on sales they bring in. Items must be vintage (20+ years), handmade or craft supplies.' },
     grailed: { name: 'Grailed', color: '#111111', url: 'https://www.grailed.com', sellUrl: 'https://www.grailed.com/sell',  feePct: 9, feeTiers: [{ max: 119.99, pct: 6 }], feeMin: 1.99, procPct: 3.49, procFixed: 0.49, procOnShipping: true, shipPaidBy: 'buyer', checked: C,
       notes: 'Commission: 6% (minimum $1.99) on sales under $120, 9% from $120 (since May 20, 2026). With a Grailed label the commission is on the item price only. Payment processing 3.49% + $0.49 on the total incl. shipping (4.99% + $0.49 for international buyers).' },
-    whatnot: { name: 'Whatnot', color: '#c9a400', url: 'https://www.whatnot.com', feePct: 8, procPct: 2.9, procFixed: 0.30, procOnShipping: true, shipPaidBy: 'buyer', checked: C,
+    whatnot: { name: 'Whatnot', color: '#c9a400', url: 'https://www.whatnot.com', feePct: 8, procPct: 2.9, procFixed: 0.30, procOnShipping: true, shipPaidBy: 'buyer', procOnTax: true, checked: C,
       notes: 'Commission 8% of the item’s final price (not shipping) for sellers under $15k in the last 4 weeks; bigger sellers pay less, coins 4%. Payment processing 2.9% + $0.30 on the whole order incl. shipping and tax. No listing fees.' },
     'tiktok shop': { name: 'TikTok Shop', color: '#111111', url: 'https://seller-us.tiktok.com', feePct: 6, shipPaidBy: 'varies', checked: C,
       notes: 'US referral fee 6% for most categories (5% for some jewelry and pre-owned) on what the buyer pays + platform discounts, excluding tax and shipping; processing is included. Several seller sources report 8% since Aug 4, 2026 — check the rate in Seller Center. Affiliate creator commissions (often 10–20%) are extra; add one under Additional costs if you use them.' },
@@ -1928,13 +1928,22 @@
     if (Array.isArray(S().platformProfiles) && S().platformProfiles.length) return upgradePlatformPresets();
     const names = uniq([...(S().platforms || []), ...Object.keys(PLATFORM_PRESETS), ...state.items.map((i) => i.platform)].filter(Boolean).map((n) => n.toLowerCase()));
     S().platformProfiles = names.map((n, i) => { const pre = presetFor(n); return pre ? fromPreset(pre, i) : blankPlatform(titleCase(n), i); });
-    S().platformPresetsV = 4;
+    S().platformPresetsV = 5;
     return true;
   }
   /** One-time upgrade for existing data: add the new default platforms and refresh fee facts
       on the original presets you never edited. Anything you changed yourself is left alone. */
+  /* v5: which sites also charge their fee on the sales tax the buyer pays (only fills in sites that never had it) */
+  function addTaxFlags() {
+    profiles().forEach((p) => { const pre = presetFor(p.name); if (!pre) return; if (p.feeOnTax === undefined) p.feeOnTax = !!pre.feeOnTax; if (p.procOnTax === undefined) p.procOnTax = !!pre.procOnTax; });
+  }
   function upgradePlatformPresets() {
     const v = S().platformPresetsV || 1;
+    if (v >= 5) return false;
+    if (v === 4) { addTaxFlags(); S().platformPresetsV = 5; return true; }
+    upgradeTo4(v); addTaxFlags(); S().platformPresetsV = 5; return true;
+  }
+  function upgradeTo4(v) {
     if (v >= 4) return false;
     const addMissing = () => { const ps0 = profiles(); Object.values(PLATFORM_PRESETS).forEach((pre) => { if (!ps0.some((p) => p.name.toLowerCase() === pre.name.toLowerCase())) ps0.push(fromPreset(pre, ps0.length)); }); };
     if (v === 3) { addMissing(); S().platformPresetsV = 4; return true; }   // v4: Curtsy joined the built-in platforms
@@ -2237,6 +2246,7 @@
     else if (nz(p.smallThreshold) && hasVal(p.smallFixed)) parts.push(`${main} (${U.money(p.smallFixed)} per order under ${U.money(p.smallThreshold)})`);
     else parts.push(main);
     if (nz(p.feeMin)) parts.push(`min ${U.money(p.feeMin)}`);
+    if (p.feeOnTax) parts.push('also on the buyer’s tax');
     return parts.join(', ');
   }
   function shipSummary(p) {
@@ -2266,7 +2276,8 @@
           <dt>Shipping</dt><dd>${esc(shipSummary(p))}</dd>
           ${(p.extras || []).length ? `<dt>Additional</dt><dd>${p.extras.map((x) => `${esc(x.label || 'Cost')}: ${x.kind === 'pct' ? nz(x.amount) + '% of sale' : U.money(x.amount) + (x.kind === 'month' ? ' / month' : ' / sale')}`).join('<br>')}</dd>` : ''}
           ${ruleOf(p) ? `<dt>My price here</dt><dd>${esc(ruleText(p))} (a $40 item → ${U.money(rulePrice(p, 40))})</dd>` : ''}
-          <dt>On a $40 sale</dt><dd>fees <b>${U.money(e40.fees)}</b> · you get <b>${U.money(e40.payout)}</b>${e40.sellerShip ? ` · minus ${U.money(e40.sellerShip)} shipping` : ''}</dd>
+          ${p.feeOnTax || p.procOnTax ? `<dt>Buyer’s sales tax</dt><dd>${p.feeOnTax && p.procOnTax ? 'Selling fee and processing are' : p.feeOnTax ? 'Selling fee is' : 'Processing is'} also charged on it (estimates assume ~${hasVal(p.buyerTaxPct) ? +p.buyerTaxPct : 7.5}% tax)</dd>` : ''}
+          <dt>On a $40 sale</dt><dd>fees <b>${U.money(e40.fees)}</b>${e40.taxFee ? ` <span class="muted small">(${U.money(e40.taxFee)} of it on the buyer’s tax)</span>` : ''} · you get <b>${U.money(e40.payout)}</b>${e40.sellerShip ? ` · minus ${U.money(e40.sellerShip)} shipping` : ''}</dd>
           ${monthly ? `<dt>Monthly</dt><dd>${U.money(monthly)} (record it under Expenses)</dd>` : ''}
         </dl>
         ${p.notes ? `<p class="plat-notes">${esc(p.notes)}</p>` : ''}
@@ -2397,6 +2408,11 @@
         <label class="field"><span>Listing / insertion fee ($)</span><input name="listingFee" inputmode="decimal" value="${v(cur.listingFee)}"></label>
       </div>
       <label class="check"><input type="checkbox" name="procOnShipping" ${procOnShip(cur) ? 'checked' : ''}> Processing is also charged on the shipping the buyer pays</label>
+      <h4 class="sec">Sales tax the buyer pays</h4>
+      <p class="muted small" style="margin-top:0">The site adds sales tax for the buyer and sends it to the state — it isn’t your money and isn’t a cost. But some sites work out their fee on the buyer’s whole total, <b>tax included</b>, so you pay a few cents of fee on that tax. Tick what applies and the estimates include it.</p>
+      <label class="check"><input type="checkbox" name="feeOnTax" ${cur.feeOnTax ? 'checked' : ''}> Selling fee is also charged on the buyer’s sales tax</label>
+      <label class="check"><input type="checkbox" name="procOnTax" ${cur.procOnTax ? 'checked' : ''}> Processing is also charged on the buyer’s sales tax</label>
+      <div class="form-grid g3"><label class="field"><span>Typical buyer sales tax (%)</span><input name="buyerTaxPct" inputmode="decimal" value="${v(cur.buyerTaxPct)}" placeholder="7.5 (US average)"></label></div>
       <h4 class="sec">Shipping</h4>
       <div class="form-grid g3">
         <label class="field"><span>Who usually pays</span><select name="shipPaidBy"><option value="buyer" ${cur.shipPaidBy === 'buyer' ? 'selected' : ''}>Buyer</option><option value="seller" ${cur.shipPaidBy === 'seller' ? 'selected' : ''}>Me (seller)</option><option value="varies" ${cur.shipPaidBy === 'varies' ? 'selected' : ''}>Varies</option></select></label>
@@ -2455,7 +2471,7 @@
     const read = () => ({
       ...cur, name: f('name').value.trim(), color: f('color').value, active: f('active').checked, url: f('url').value.trim() ? U.normUrl(f('url').value) : '',
       feePct: numOr('feePct'), feeFixed: numOr('feeFixed'), feeMin: numOr('feeMin'), smallThreshold: numOr('smallThreshold', null), smallFlat: numOr('smallFlat', null), smallFixed: numOr('smallFixed', null),
-      feeOnShipping: f('feeOnShipping').checked, procPct: numOr('procPct'), procFixed: numOr('procFixed'), procMin: numOr('procMin'), procOnShipping: f('procOnShipping').checked, listingFee: numOr('listingFee'),
+      feeOnShipping: f('feeOnShipping').checked, procPct: numOr('procPct'), procFixed: numOr('procFixed'), procMin: numOr('procMin'), procOnShipping: f('procOnShipping').checked, feeOnTax: f('feeOnTax').checked, procOnTax: f('procOnTax').checked, buyerTaxPct: f('buyerTaxPct').value.trim() === '' ? null : U.num(f('buyerTaxPct').value), listingFee: numOr('listingFee'),
       feeTiers: [0, 1, 2].map((i) => ({ max: numOr('tierMax' + i, null), pct: numOr('tierPct' + i, null) })).filter((t) => t.max > 0 && t.pct !== null).sort((a, b) => a.max - b.max),
       shipPaidBy: f('shipPaidBy').value, shipCharge: numOr('shipCharge', null), sellerShipCost: numOr('sellerShipCost'),
       extras: extras.filter((x) => (x.label || '').trim() || hasVal(x.amount)).map((x) => ({ id: x.id || U.uid(), label: (x.label || '').trim(), amount: U.num(x.amount) ?? 0, kind: x.kind || 'order' })),
@@ -3816,7 +3832,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.12.01d';
+  const APP_VERSION = '2026.12.01f';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;

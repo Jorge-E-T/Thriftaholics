@@ -51,19 +51,28 @@
       const n = (v) => (v === null || v === undefined || v === '' || isNaN(v) ? 0 : +v);
       price = n(price);
       const buyerShip = p.shipPaidBy === 'seller' ? 0 : (shipping === null || shipping === undefined || shipping === '' ? n(p.shipCharge) : n(shipping));
-      const base = price + (p.feeOnShipping ? buyerShip : 0);
+      // sales tax the buyer pays on top: some sites charge their fee on the order total including that tax
+      const taxPct = p.buyerTaxPct === null || p.buyerTaxPct === undefined || p.buyerTaxPct === '' ? 7.5 : n(p.buyerTaxPct);
+      const buyerTax = (p.feeOnTax || p.procOnTax) && price > 0 ? U.round2((price + buyerShip) * taxPct / 100) : 0;
       const procOnShip = p.procOnShipping === undefined || p.procOnShipping === null ? !!p.feeOnShipping : !!p.procOnShipping;
-      const procBase = price + (procOnShip ? buyerShip : 0);
       const small = n(p.smallThreshold) > 0 && price < n(p.smallThreshold);
       // price tiers, e.g. Amazon clothing 5% up to $15, 10% up to $20, then feePct
       const tier = (Array.isArray(p.feeTiers) ? p.feeTiers : []).filter((t) => t && n(t.max) > 0).sort((a, b) => n(a.max) - n(b.max)).find((t) => price <= n(t.max));
       const pct = tier ? n(tier.pct) : n(p.feePct);
-      let commission;
-      if (small && p.smallFlat !== null && p.smallFlat !== undefined && p.smallFlat !== '') commission = n(p.smallFlat);
-      else commission = base * pct / 100 + (small && p.smallFixed !== null && p.smallFixed !== undefined && p.smallFixed !== '' ? n(p.smallFixed) : n(p.feeFixed));
-      if (n(p.feeMin) && price > 0) commission = Math.max(commission, n(p.feeMin));
-      let processing = (n(p.procPct) || n(p.procFixed)) && price > 0 ? procBase * n(p.procPct) / 100 + n(p.procFixed) : 0;
-      if (n(p.procMin) && price > 0) processing = Math.max(processing, n(p.procMin));
+      const parts = (tax) => {
+        const base = price + (p.feeOnShipping ? buyerShip : 0) + (p.feeOnTax ? tax : 0);
+        const procBase = price + (procOnShip ? buyerShip : 0) + (p.procOnTax ? tax : 0);
+        let commission;
+        if (small && p.smallFlat !== null && p.smallFlat !== undefined && p.smallFlat !== '') commission = n(p.smallFlat);
+        else commission = base * pct / 100 + (small && p.smallFixed !== null && p.smallFixed !== undefined && p.smallFixed !== '' ? n(p.smallFixed) : n(p.feeFixed));
+        if (n(p.feeMin) && price > 0) commission = Math.max(commission, n(p.feeMin));
+        let processing = (n(p.procPct) || n(p.procFixed)) && price > 0 ? procBase * n(p.procPct) / 100 + n(p.procFixed) : 0;
+        if (n(p.procMin) && price > 0) processing = Math.max(processing, n(p.procMin));
+        return { commission, processing };
+      };
+      const { commission, processing } = parts(buyerTax);
+      const noTax = parts(0);
+      const taxFee = U.round2(commission + processing - noTax.commission - noTax.processing); // the part of the fees charged on the buyer's tax
       const extras = (p.extras || []).reduce((a, x) => a + (x.kind === 'pct' ? price * n(x.amount) / 100 : x.kind === 'order' ? n(x.amount) : 0), 0);
       const listing = n(p.listingFee);
       const fees = U.round2(commission + processing + extras + listing);
@@ -71,7 +80,7 @@
       const ad = U.round2(price > 0 ? price * n(p.adPct) / 100 + n(p.adFlat) : 0); // promoted-listing fee, not part of the payout
       return {
         commission: U.round2(commission), processing: U.round2(processing), extras: U.round2(extras), listing: U.round2(listing),
-        fees, payout: U.round2(price - fees), sellerShip, ad, buyerShip: U.round2(buyerShip), rate: price ? fees / price : 0,
+        fees, payout: U.round2(price - fees), sellerShip, ad, taxFee, buyerTax, taxPct, buyerShip: U.round2(buyerShip), rate: price ? fees / price : 0,
         monthly: U.round2((p.extras || []).reduce((a, x) => a + (x.kind === 'month' ? n(x.amount) : 0), 0))
       };
     },
