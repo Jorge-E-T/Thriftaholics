@@ -2734,7 +2734,7 @@
      ========================================================= */
   const logoURL = () => (state.logo && state.logo.dataURL) || '';
   const labelCtx = () => ({ format: S().labelFormat || 'avery5160', money: U.money, platformLabel, logo: logoURL(), company: (S().companyName ?? '').trim() });
-  const printCtx = () => ({ items: state.items, expenses: state.expenses, mileage: state.mileage, settings: S(), platformLabel, logo: logoURL(), company: (S().companyName ?? '').trim(), shops: (first) => (window.Ext && Ext.shopList ? Ext.shopList(first) : []) });
+  const printCtx = () => ({ items: state.items, expenses: state.expenses, mileage: state.mileage, settings: S(), platformLabel, logo: logoURL(), company: (S().companyName ?? '').trim(), shops: (first) => (window.Ext && Ext.shopList ? Ext.shopList(first) : []), qrLink: qrLinkFor });
   function openItemFromCode(text) {
     { const m = /#bin=([^&\s]+)/.exec(String(text || '')); if (m && window.Ext && Ext.openBin) { Ext.openBin(decodeURIComponent(m[1])); return; } }
     const q = Labels.parse(text);
@@ -2915,9 +2915,40 @@
     const g = S().goals || {}; $('#goalSales').value = g.sales || ''; $('#goalProfit').value = g.profit || ''; $('#goalItems').value = g.items || '';
     $('#mileRates').innerHTML = (S().mileageRates || []).slice().sort((a, b) => a.from.localeCompare(b.from)).map((r, i) => `<div class="md-step" data-r="${i}">From <input type="date" data-k="from" value="${esc(r.from)}"> rate $<input data-k="rate" inputmode="decimal" value="${r.rate}"> per mile <button type="button" class="btn btn-sm btn-ghost" data-rate-del>✕</button></div>`).join('');
     $('#setTaxRemind').value = S().taxReminderDays; $('#setBackupRemind').value = S().backupReminderDays; $('#setLabelFmt').value = S().labelFormat || 'avery5160';
+    renderQrShop();
     $('#setShopUrl').value = S().shopUrl || ''; $('#setSocial').value = S().socialHandle || ''; $('#setThanksMsg').value = S().thankYouMessage || ''; $('#setSlipFmt').value = S().slipFormat || 'letter';
   }
+  /* Which shop the QR code on packing slips and thank-you cards opens:
+     'auto' = the shop on the site the item sold on, a site name = always that shop, 'custom' = the link typed in */
+  const qrMode = () => S().qrShop || (S().shopUrl ? 'custom' : 'auto');
+  const myShopLinks = () => (window.Ext && Ext.shopList ? Ext.shopList() : []).filter((x) => x.url);
+  function qrLinkFor(it) {
+    const mode = qrMode(), shops = myShopLinks();
+    if (mode === 'custom') return S().shopUrl || '';
+    if (mode !== 'auto') { const s = shops.find((x) => x.name.toLowerCase() === mode); if (s) return s.url; }
+    const sold = shops.find((x) => it && it.platform && x.name.toLowerCase() === String(it.platform).toLowerCase());
+    return (sold || shops[0] || {}).url || S().shopUrl || '';
+  }
+  function renderQrShop() {
+    const sel = $('#setQrShop'); if (!sel) return;
+    const shops = myShopLinks(), mode = qrMode();
+    const short = (u) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+    sel.innerHTML = `<option value="auto">The shop on the site the item sold on</option>`
+      + shops.map((x) => `<option value="${esc(x.name.toLowerCase())}">${esc(x.name)} — ${esc(short(x.url))}</option>`).join('')
+      + `<option value="custom">Another link (type it in)…</option>`;
+    const has = [...sel.options].some((o) => o.value === mode);
+    sel.value = has ? mode : 'auto';
+    $('#setShopUrlWrap').classList.toggle('hidden', sel.value !== 'custom');
+    const hint = $('#setQrHint');
+    if (!shops.length) hint.innerHTML = 'Add your shop links on the Platforms tab (Edit → My shop on this site) to pick one here.';
+    else if (sel.value === 'auto') hint.innerHTML = `A Poshmark sale gets your Poshmark shop, a Depop sale your Depop shop, and so on. If that site has no shop link, it uses ${esc(shops[0].name)}.`;
+    else hint.textContent = '';
+  }
   function setupPlanSettings() {
+    $('#setQrShop').addEventListener('change', (e) => {
+      S().qrShop = e.target.value; saveSettings(); renderQrShop();
+      if (e.target.value === 'custom') $('#setShopUrl').focus();
+    });
     $('#setLabelFmt').innerHTML = Object.entries(Labels.FORMATS).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
     const md = () => S().markdown;
     $('#mdSteps').addEventListener('change', (e) => { const row = e.target.closest('[data-i]'); if (!row || !e.target.dataset.k) return; md().steps[+row.dataset.i][e.target.dataset.k] = Math.max(0, U.num(e.target.value) || 0); md().steps.sort((a, b) => a.days - b.days); saveSettings(); renderPlanSettings(); renderCounts(); });
@@ -3777,7 +3808,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.12.01';
+  const APP_VERSION = '2026.12.01b';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
@@ -4076,7 +4107,7 @@
     const hint = await Store.getHint().catch(() => '');
     const qa = await Store.getQuestionAnswers().catch(() => null);
     return { recovery: !!(hint || qa), logo: !!(state.logo && state.logo.dataURL), items: state.items.length, sold: state.items.filter((i) => Calc.isSold(i)).length,
-      platformsTouched: !!S().platformsSeen, crossListed: state.items.some((i) => (i.listings || []).filter((l) => l.status === 'active').length >= 2), backup: !!state.meta.lastBackup, name: !!(S().yourName || '').trim(), shop: !!S().shopUrl, sync: !!(window.Sync && Sync.signedIn && Sync.signedIn()) };
+      platformsTouched: !!S().platformsSeen, crossListed: state.items.some((i) => (i.listings || []).filter((l) => l.status === 'active').length >= 2), backup: !!state.meta.lastBackup, name: !!(S().yourName || '').trim(), shop: !!S().shopUrl || myShopLinks().length > 0, sync: !!(window.Sync && Sync.signedIn && Sync.signedIn()) };
   }
   function showView(v) {
     document.body.classList.toggle('has-bulkbar', v === 'inventory' && state.selection.size > 0);
@@ -4432,7 +4463,7 @@
 
     /* ---------- internal API for the add-on modules (js/ext-*.js) ---------- */
     window.TA = {
-      holdLock, rulePrice, ruleText, xlTargets, loginOf, inXl,
+      holdLock, rulePrice, ruleText, xlTargets, loginOf, inXl, qrLink: qrLinkFor, printCtx,
       state, S, saveSettings, commit, findItem, renderAll, renderView, currentView, showView, profiles, profileFor, platformLabel, platformColor,
       esc, uniq, uniqVals, statusBadge, thumbOf, skuQuery, setPhoto, removePhoto, refreshPhotoRow, itemDialog, openItemSheet, markSoldDialog, persist, myName, addActivity,
       flashRow, saving, ICON, allPlatforms, allCats, normalizeItem, normalizeTrip, blankItem, nextSku, copyText, labelCtx, printCtx, kpi, timeAgo, crossListDialog,

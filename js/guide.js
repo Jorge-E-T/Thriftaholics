@@ -466,7 +466,7 @@
         ] },
         { t: 'grid', h: 'Set them up once', items: [
           ['🏷️', 'Label format', `Avery 5160 (30 per sheet), Avery 5163 (10 per sheet), 2×1 in or 4×6 in label printers. ${go('settings', '#setLabelFmt')}`],
-          ['🔗', 'Shop link', `The QR code on slips and cards opens it — your Depop, Poshmark or eBay store. ${go('settings', '#setShopUrl')}`],
+          ['🔗', 'Shop link', `Choose where the QR code on slips and cards goes: <b>the shop on the site the item sold on</b> (a Poshmark sale gets your Poshmark shop, and so on), always one of your shops, or another link you type in. Your shops come from the Platforms tab. ${go('settings', '#setQrShop')}`],
           ['💌', 'Message', 'Write your own thank-you message and social handle.'],
           ['📐', 'Slip size', 'Letter page or a 4×6 thermal label.']
         ] },
@@ -700,7 +700,7 @@
       ['Record a sale', 'Watch the celebration', c.sold > 0, 'inventory', ''],
       ['Make a backup', 'Keep a copy somewhere safe', c.backup, 'dashboard', '#btnExportJson'],
       ['Tell the app your name', 'For the activity history', c.name, 'settings', '#setYourName'],
-      ['Add your shop link', 'For QR codes on slips & cards', c.shop, 'settings', '#setShopUrl'],
+      ['Add your shop link', 'For QR codes on slips & cards', c.shop, 'settings', '#setQrShop'],
       ['Turn on cloud sync', 'Recommended — the same shop on every device', c.sync, 'settings', '#cloudCard']
     ];
     const done = items.filter((x) => x[2]).length, frac = done / items.length;

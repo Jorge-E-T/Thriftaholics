@@ -154,10 +154,10 @@
     const css = fmt === '4x6' ? '@page { size: 4in 6in; margin: 0.25in; } .slip { height: 5.5in; } .logo { height: 54pt; } .co { font-size: 20pt; }'
       : '@page { size: letter; margin: 0.6in; } .slip { min-height: 9.6in; } .logo { height: 70pt; } .co { font-size: 28pt; }';
     const shopsOf = (it) => (ctx.shops ? ctx.shops(it.platform) : []);
-    const shopQR = (it) => shop || (shopsOf(it)[0] || {}).url || '';
+    const shopQR = (it) => (ctx.qrLink ? ctx.qrLink(it) : shop || (shopsOf(it)[0] || {}).url || '');
     const findMe = (it) => { const l = shopsOf(it); return l.length ? `<div class="findme"><b>Shop with me:</b> ${l.map((x) => `${esc(x.name)}${x.handle ? ' <span class="muted">' + esc(x.handle) + '</span>' : ''}`).join(' &nbsp;·&nbsp; ')}</div>` : ''; };
     const slip = (it) => `<section class="slip">
-      <div class="top">${brand(ctx)}<div>${ctx.company ? `<div class="co script teal">${esc(ctx.company)}</div>` : ''}<div class="muted">${esc(shop.replace(/^https?:\/\//, ''))}</div></div><div class="ps">PACKING SLIP</div></div>
+      <div class="top">${brand(ctx)}<div>${ctx.company ? `<div class="co script teal">${esc(ctx.company)}</div>` : ''}<div class="muted">${esc(shopQR(it).replace(/^https?:\/\//, ''))}</div></div><div class="ps">PACKING SLIP</div></div>
       <table class="meta"><tr><td><span>Order date</span>${esc(U.fmtDate(it.dateSold) || U.fmtDate(U.todayISO()))}</td><td><span>Sold on</span>${esc(ctx.platformLabel(it.platform) || '—')}</td><td><span>Item #</span>${esc(it.sku || it.id.slice(0, 6))}</td></tr></table>
       <table><tr><th>Item</th><th>Details</th><th class="n">Qty</th></tr>
         <tr><td><b>${esc(it.name)}</b></td><td>${[it.brand, it.size ? 'Size ' + it.size : '', it.color, it.condition].filter(Boolean).map(esc).join(' · ') || '—'}</td><td class="n">1</td></tr></table>
@@ -180,7 +180,7 @@
   Print.thankYou = (items, ctx) => {
     const shop = ctx.settings.shopUrl || '';
     const shopsOf = (it) => (ctx.shops ? ctx.shops(it.platform) : []);
-    const shopQR = (it) => shop || (shopsOf(it)[0] || {}).url || '';
+    const shopQR = (it) => (ctx.qrLink ? ctx.qrLink(it) : shop || (shopsOf(it)[0] || {}).url || '');
     const findMe = (it) => { const l = shopsOf(it); return l.length ? `<p class="findme">Find me on ${l.map((x) => `${esc(x.name)}${x.handle ? ' ' + esc(x.handle) : ''}`).join(' · ')}</p>` : ''; };
     const list = items.length ? items : [{ name: '' }];
     const card = (it) => `<section class="card">

@@ -14,7 +14,7 @@
     'email invoices': 'One-tap invoice emails from Andy’s Gmail',
     'selling plan (price drops)': 'Automatic price-drop steps & reminders',
     'listing templates': 'Title & description templates, condition choices',
-    'monthly goals': 'Sales goals, mileage rates & reminders',
+    'monthly goals': 'Sales goals, mileage, reminders · labels, slips & cards',
     'data & backups': 'Backup, restore, cloud sync & erase',
   };
   const ICONS = { 'business': '🏷️', 'inventory color coding': '🎨', 'taxes': '🧾', 'daily routine': '✅', 'shipping packages': '📦',

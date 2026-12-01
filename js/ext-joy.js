@@ -352,6 +352,9 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.01b', d: 'Dec 1, 2026', items: [
+      ['🔗', 'Pick the shop for the QR code', 'Settings → Monthly goals → Packing slips & thank-you cards: the QR code can go to the shop on the site the item sold on, always one shop you choose (Poshmark, Depop, eBay, Mercari, Curtsy…), or another link.']
+    ] },
     { v: '2026.12.01', d: 'Dec 1, 2026', items: [
       ['📣', 'Ad & promotion fees', 'Record a sale now has an Ad / promotion fee box and an Other sale costs box (with a note). They come off the profit everywhere — the item, Orders & Sales, reports, the printable summaries and the Excel export (as Advertising for taxes).'],
       ['⚙️', 'Ad rate per site', 'Platforms → Edit → 📣 Ads / promoted listings: set a % of the sale and/or a flat amount, and the ad fee fills in by itself when you record a sale there.']
