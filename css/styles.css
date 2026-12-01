@@ -1958,3 +1958,11 @@ table tbody tr.sku-sold > td { border-top: 1px dashed #c9952e !important; }
 @media (max-width: 720px) {
   .logo-slot:has(img.is-anim), .topbar.name-hidden .logo-slot:has(img.is-anim), .logo-slot img.is-anim, .topbar.name-hidden .logo-slot img.is-anim { height: 60px; max-width: 86vw; }
 }
+/* Security: opening the app on this device */
+.open-modes { display: grid; gap: 8px; margin: 4px 0 8px; }
+.open-mode { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--surface); }
+.open-mode:has(input:checked) { border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 30%, transparent); }
+.open-mode input { margin-top: 3px; accent-color: var(--teal, #164e47); }
+.open-mode span { display: grid; gap: 2px; } .open-mode small { color: var(--text-2); font-size: 12.5px; line-height: 1.35; }
+#lockBio { margin-top: 8px; }
+#lockQuickNote { margin: 8px 0 0; text-align: center; }
