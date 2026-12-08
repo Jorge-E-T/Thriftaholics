@@ -28,7 +28,11 @@
     refunded(it) { return U.round2((it.refunds || []).reduce((a, r) => a + (+r.amount || 0), 0)); },
     returnShip(it) { return U.round2((it.refunds || []).reduce((a, r) => a + (+r.returnShip || 0), 0)); },
     /** other money spent to make the sale that the platform didn't take out of the payout: ad/promotion fees and other costs */
-    saleCosts(it) { return U.round2((+it.adFee || 0) + (+it.otherCost || 0)); },
+    saleCosts(it) { return U.round2((it.costs || []).reduce((a, c) => a + (+c.amount || 0), 0)); },
+    /** fees other than the transaction and ad fees (the + rows under Fees) */
+    otherFees(it) { return U.round2((it.fees || []).reduce((a, c) => a + (+c.amount || 0), 0)); },
+    /** every fee that came out before the payout: transaction + ad + other fees */
+    feeTotal(it) { return U.round2((+it.txnFee || 0) + (+it.adFee || 0) + Calc.otherFees(it)); },
     fees(it) {
       if (!Calc.isSold(it) || it.sellingPrice == null || it.totalAfterFees == null) return null;
       return U.round2(it.sellingPrice - it.totalAfterFees);
@@ -117,7 +121,8 @@
       const cogs = sum(sold, (i) => i.purchasePrice);
       const refunds = U.round2(sum(sold, Calc.refunded) + sum(sold, Calc.returnShip)); // partial refunds + return shipping
       const shipping = sum(sold, (i) => i.shippingCost);
-      const adFees = sum(sold, (i) => i.adFee), otherSaleCosts = sum(sold, (i) => i.otherCost), saleCosts = U.round2(adFees + otherSaleCosts);
+      // ad and other fees are part of `fees` (they come off Total After Fees); saleCosts are the extra costs of the sale
+      const adFees = sum(sold, (i) => i.adFee), otherFees = sum(sold, (i) => Calc.otherFees(i)), saleCosts = sum(sold, (i) => Calc.saleCosts(i)), otherSaleCosts = saleCosts;
       const grossProfit = U.round2(net - refunds - cogs - shipping - saleCosts);
       const exps = expenses.filter((e) => all ? true : U.inRange(e.date, from, to));
       const expenseTotal = sum(exps, (e) => e.amount);
@@ -146,7 +151,7 @@
       const unsoldAges = assets.map((it) => U.daysBetween(it.datePosted, asOf)).filter((d) => d !== null);
       const avgAge = unsoldAges.length ? unsoldAges.reduce((a, b) => a + b, 0) / unsoldAges.length : null;
       return {
-        from, to, sold, gross, net, fees, refunds, cogs, shipping, adFees, otherSaleCosts, saleCosts, grossProfit, expenses: exps, expenseTotal, expByCat,
+        from, to, sold, gross, net, fees, refunds, cogs, shipping, adFees, otherFees, otherSaleCosts, saleCosts, grossProfit, expenses: exps, expenseTotal, expByCat,
         netProfit, taxable, salesTax, trips, miles: U.round2(miles), mileageDeduction, writtenOff, writeOffs, seBase, seTax, incomeTax, totalTax, afterTax: U.round2(netProfit - totalTax),
         assets, invCost, invRetail, invPotential: U.round2(invRetail - invCost), purchaseTotal, purchasedCount: purchased.length,
         soldCount: sold.length, avgSale: sold.length ? gross / sold.length : 0, avgProfit: sold.length ? grossProfit / sold.length : 0,
@@ -346,7 +351,7 @@
       { label: 'Total After Fees', get: (r) => Calc.net(r), fmt: money, total: true, width: 14 },
       { label: 'Purchase Cost', get: (r) => r.purchasePrice ?? 0, fmt: money, total: true, width: 13 },
       { label: 'Shipping', get: (r) => r.shippingCost ?? 0, fmt: money, total: true, width: 11 },
-      { label: 'Ad & Other Costs', get: (r) => Calc.saleCosts(r), fmt: money, total: true, width: 13 },
+      { label: 'Other Costs', get: (r) => Calc.saleCosts(r), fmt: money, total: true, width: 12 },
       { label: 'Profit', get: (r, rn) => { const back = U.round2(Calc.refunded(r) + Calc.returnShip(r)); return { formula: `J${rn}-K${rn}-L${rn}-M${rn}${back ? '-' + back : ''}`, result: Calc.profit(r) }; }, fmt: money, total: true, width: 13 },
       { label: 'Margin', get: (r, rn) => ({ formula: `IFERROR(N${rn}/H${rn},0)`, result: Calc.margin(r) || 0 }), fmt: PCT_FMT, width: 9 }
     ], salesRows, { totals: true, freezeCols: 2 });
@@ -359,8 +364,11 @@
     salesRows.forEach((r) => {
       costRows.push({ date: r.dateSold, type: 'Cost of goods sold', category: r.category || '', desc: r.name, ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: r.purchasePrice || 0 });
       if (r.shippingCost) costRows.push({ date: r.dateSold, type: 'Shipping', category: r.category || '', desc: r.name, ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: r.shippingCost });
-      if (+r.adFee) costRows.push({ date: r.dateSold, type: 'Advertising', category: r.category || '', desc: r.name, ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: +r.adFee });
-      if (+r.otherCost) costRows.push({ date: r.dateSold, type: 'Other selling cost', category: r.category || '', desc: r.name + (r.otherCostNote ? ` (${r.otherCostNote})` : ''), ref: r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '', platform: r.platform || '', amount: +r.otherCost });
+      const ref = r.sku != null && r.sku !== '' ? 'SKU ' + r.sku : '';
+      const sellFees = U.round2((+r.txnFee || 0) + Calc.otherFees(r));
+      if (sellFees) costRows.push({ date: r.dateSold, type: 'Selling fees', category: r.category || '', desc: r.name + ((r.fees || []).length ? ` (incl. ${(r.fees || []).map((x) => x.label || 'fee').join(', ')})` : ''), ref, platform: r.platform || '', amount: sellFees });
+      if (+r.adFee) costRows.push({ date: r.dateSold, type: 'Advertising', category: r.category || '', desc: r.name, ref, platform: r.platform || '', amount: +r.adFee });
+      (r.costs || []).forEach((c) => { if (+c.amount) costRows.push({ date: r.dateSold, type: 'Other selling cost', category: r.category || '', desc: r.name + (c.label ? ` (${c.label})` : ''), ref, platform: r.platform || '', amount: +c.amount }); });
     });
     [...m.expenses].sort((a, b) => (a.date || '').localeCompare(b.date || '')).forEach((e) => {
       costRows.push({ date: e.date, type: 'Operating expense', category: e.category || 'Other', desc: e.description || '', ref: e.vendor || '', platform: e.payment || '', amount: +e.amount || 0 });
@@ -415,11 +423,11 @@
     // P&L on columns B/C
     section(r, 2, 'PROFIT & LOSS'); r++;
     const rGross = line(r++, 2, 'Gross sales', { formula: salesCol('H'), result: m.gross }, { bold: true });
-    const rFees = line(r++, 2, 'Less: platform fees & adjustments', { formula: `-${salesCol('I')}`, result: -m.fees }, { indent: true });
+    const rFees = line(r++, 2, 'Less: selling, transaction & ad fees', { formula: `-${salesCol('I')}`, result: -m.fees }, { indent: true });
     const rNet = line(r++, 2, 'Net sales (total after fees)', { formula: `${rGross}+${rFees}`, result: m.net }, { bold: true });
     const rCogs = line(r++, 2, 'Less: cost of goods sold', { formula: `-${salesCol('K')}`, result: -m.cogs }, { indent: true });
     const rShip = line(r++, 2, 'Less: shipping costs', { formula: `-${salesCol('L')}`, result: -m.shipping }, { indent: true });
-    const rAd = m.saleCosts ? line(r++, 2, 'Less: advertising & other selling costs', { formula: `-${salesCol('M')}`, result: -m.saleCosts }, { indent: true }) : null;
+    const rAd = m.saleCosts ? line(r++, 2, 'Less: other selling costs', { formula: `-${salesCol('M')}`, result: -m.saleCosts }, { indent: true }) : null;
     const rRef = m.refunds ? line(r++, 2, 'Less: refunds & return shipping', { formula: `${-m.refunds}`, result: -m.refunds }, { indent: true }) : null;
     const rGP = line(r++, 2, 'Gross profit', { formula: `${rNet}+${rCogs}+${rShip}${rAd ? '+' + rAd : ''}${rRef ? '+' + rRef : ''}`, result: m.grossProfit }, { bold: true });
     const expCats = Object.entries(m.expByCat).sort((a, b) => b[1] - a[1]);
@@ -630,8 +638,10 @@
       { label: 'Total After Fees', get: (r) => r.totalAfterFees ?? null, fmt: money, total: true, width: 14 },
       { label: 'Fees', get: (r) => Calc.fees(r), fmt: money, total: true, width: 11 },
       { label: 'Shipping Cost', get: (r) => r.shippingCost ?? null, fmt: money, total: true, width: 12 },
+      { label: 'Transaction Fees', get: (r) => r.txnFee ?? null, fmt: money, total: true, width: 12 },
       { label: 'Ad Fee', get: (r) => r.adFee ?? null, fmt: money, total: true, width: 10 },
-      { label: 'Other Sale Costs', get: (r) => r.otherCost ?? null, fmt: money, total: true, width: 12 },
+      { label: 'Other Fees', get: (r) => Calc.otherFees(r) || null, fmt: money, total: true, width: 11 },
+      { label: 'Other Costs', get: (r) => Calc.saleCosts(r) || null, fmt: money, total: true, width: 11 },
       { label: 'Profit', get: (r) => Calc.profit(r), fmt: money, total: true, width: 12 },
       { label: 'Brand', key: 'brand', width: 16 }, { label: 'Size', key: 'size', width: 8 }, { label: 'Color', key: 'color', width: 10 }, { label: 'Condition', key: 'condition', width: 14 }, { label: 'Material', key: 'material', width: 14 },
       { label: 'Measurements', key: 'measurements', width: 22 }, { label: 'Weight', key: 'weight', width: 9 }, { label: 'Location', key: 'location', width: 12 },
@@ -680,7 +690,9 @@
     { key: 'totalAfterFees', label: 'Total After Fees', names: ['total after fees', 'after fees', 'net', 'payout', 'total made'] },
     { key: 'shippingCost', label: 'Shipping Cost', names: ['shipping cost', 'shipping', 'postage'] },
     { key: 'adFee', label: 'Ad / Promotion Fee', names: ['ad fee', 'ad fees', 'ad cost', 'advertising', 'promotion fee', 'promoted fee', 'promoted listing fee', 'ads'] },
-    { key: 'otherCost', label: 'Other Sale Costs', names: ['other sale costs', 'other costs', 'other cost', 'extra costs'] },
+    { key: 'txnFee', label: 'Transaction Fees', names: ['transaction fees', 'transaction fee', 'processing fees', 'selling fees', 'platform fees'] },
+    { key: 'otherFees', label: 'Other Fees', names: ['other fees'] },
+    { key: 'otherCost', label: 'Other Costs', names: ['other costs', 'other sale costs', 'other cost', 'extra costs'] },
     { key: 'brand', label: 'Brand', names: ['brand', 'designer', 'maker', 'label'] },
     { key: 'size', label: 'Size', names: ['size'] },
     { key: 'color', label: 'Color', names: ['color', 'colour'] },
@@ -771,7 +783,12 @@
         set('totalAfterFees', U.num(g(col.totalAfterFees)));
         set('shippingCost', U.num(g(col.shippingCost)));
         set('adFee', U.num(g(col.adFee)));
-        set('otherCost', U.num(g(col.otherCost)));
+        set('txnFee', U.num(g(col.txnFee)));
+        if (col.otherFees != null) { const v = U.num(g(col.otherFees)); rec.fees = v ? [{ label: 'Other fees', amount: v }] : []; }
+        if (col.txnFee) { // a sheet from this version: fees and costs already in the new layout
+          if (col.otherCost != null) { const v = U.num(g(col.otherCost)); rec.costs = v ? [{ label: 'Other costs', amount: v }] : []; }
+          rec.feesV = 2;
+        } else set('otherCost', U.num(g(col.otherCost))); // older sheet: converted like any older record
         set('notes', String(g(col.notes) || '').trim());
         ['brand', 'size', 'color', 'condition', 'material', 'measurements', 'weight', 'location', 'source'].forEach((k) => set(k, String(g(col[k]) ?? '').trim()));
         set('purchaseDate', toISOFromCell(g(col.purchaseDate)));

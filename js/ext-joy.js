@@ -352,6 +352,10 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.08', d: 'Dec 8, 2026', items: [
+      ['💳', 'Fees and costs, side by side', 'Every sale now has a 💳 Fees box (transaction & processing, ad / promotion, and ＋ any other fee you name) that adds up to Total After Fees, and a 🧾 Costs box (shipping you paid and ＋ any other cost) that comes off your profit. You see the math right there: Selling Price − Fees = Total After Fees, and Total After Fees − item cost − costs = Profit.'],
+      ['👯', 'Two people at once', 'When you and Andy use the app at the same time, changes to different parts of the same item are both kept, the screen no longer jumps or closes what you’re typing, open item details update by themselves, and Undo isn’t wiped by the other person’s changes.']
+    ] },
     { v: '2026.12.01f', d: 'Dec 1, 2026', items: [
       ['🪙', 'Fees on the buyer’s sales tax', 'eBay, Depop, Facebook Marketplace, Etsy and Whatnot charge part of their fee on the sales tax the buyer pays. Estimates now include it and show how much it is, so the payout and profit you see are the real numbers.'],
       ['💵', 'Clearer money boxes', 'Recording a sale now says what goes where: Selling Price (item price, without the buyer’s tax) and Total After Fees — your actual payout.']

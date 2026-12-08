@@ -326,6 +326,30 @@
     return { url: cv.toDataURL(type || 'image/png', 0.85), w: cv.width, h: cv.height };
   }
 
+  /* ---------------- two devices editing the same record ----------------
+     Each record remembers when each field last changed (_ft). When both devices changed the same
+     record since they last synced, keep every field from whichever device changed that field last,
+     so Andy's new price and Jorge's new color both survive instead of one whole record winning. */
+  const NOFT = new Set(['updatedAt', '_ft', 'editedBy', 'createdAt']);
+  const sameV = (x, y) => JSON.stringify(x === undefined ? null : x) === JSON.stringify(y === undefined ? null : y);
+  function mergeRecords(L, lt, C, ct) {
+    const fl = L._ft || null, fc = C._ft || null;
+    const out = {}, ft = { ...(fc || {}), ...(fl || {}) };
+    let fromL = false, fromC = false;
+    for (const k of new Set([...Object.keys(L), ...Object.keys(C)])) {
+      if (NOFT.has(k)) continue;
+      if (sameV(L[k], C[k])) { if (k in L) out[k] = L[k]; else out[k] = C[k]; continue; }
+      // a field without its own time counts as changed when its whole record last changed — but only for records saved before field times existed
+      const tl = fl ? (fl[k] || 0) : lt, tc = fc ? (fc[k] || 0) : ct;
+      const takeL = tl === tc ? lt >= ct : tl > tc;
+      if (takeL) { if (k in L) out[k] = L[k]; fromL = true; ft[k] = Math.max(ft[k] || 0, tl); }
+      else { if (k in C) out[k] = C[k]; fromC = true; ft[k] = Math.max(ft[k] || 0, tc); }
+    }
+    out._ft = ft; out.createdAt = L.createdAt || C.createdAt;
+    out.editedBy = lt >= ct ? L.editedBy : C.editedBy;
+    return { rec: out, fromL, fromC };
+  }
+
   /* ---------------- reconcile local ↔ cloud ---------------- */
   async function reconcile() {
     if (!running || ready.size < COLLS.length) return;
@@ -372,9 +396,23 @@
           if (ct > lt || (mode === 'cloud' && L && !C)) {
             if (!C) { apply[kind].del.push({ id, t: 0 }); continue; }
             if (C.d) { if (L || !tomb[id]) apply[kind].del.push({ id, t: ct }); continue; }
-            try { const rec = await dec(kind, id, C); rec.updatedAt = ct; apply[kind].put.push(rec); }
+            try {
+              const rec = await dec(kind, id, C);
+              if (L && mode !== 'cloud' && lt > 1) {
+                const m = mergeRecords(L, lt, rec, ct);
+                if (m.fromL) { const u = Math.max(lt, ct) + 1; m.rec.updatedAt = u; apply[kind].put.push(m.rec); ops.push({ coll: kind, id, data: await encDoc(m.rec, u) }); continue; }
+              }
+              rec.updatedAt = ct; apply[kind].put.push(rec);
+            }
             catch (_) { if (L) ops.push({ coll: kind, id, data: await encDoc(L, lt) }); }
           } else if (lt > ct) {
+            if (L && C && !C.d && ct && (!C.k || C.k === keyId)) {
+              let rec = null; try { rec = await dec(kind, id, C); } catch (_) { /* not readable: upload ours */ }
+              if (rec) {
+                const m = mergeRecords(L, lt, rec, ct);
+                if (m.fromC) { const u = lt + 1; m.rec.updatedAt = u; apply[kind].put.push(m.rec); ops.push({ coll: kind, id, data: await encDoc(m.rec, u) }); continue; }
+              }
+            }
             if (L) ops.push({ coll: kind, id, data: await encDoc(L, lt) });
             else if (C && !C.d) { ops.push({ coll: kind, id, data: { u: lt, d: true, k: keyId } }); dels[kind].push(id); }
             else if (C) ops.push({ coll: kind, id, data: { u: lt, d: true, k: keyId } });
