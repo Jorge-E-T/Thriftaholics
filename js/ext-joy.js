@@ -352,6 +352,9 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.08b', d: 'Dec 8, 2026', items: [
+      ['📱', 'Save button always on screen', 'On Android and iPhone, windows now fit the part of the screen you can see — even with the keyboard open — so Save changes is always there. Messages show at the top while a window is open, so they never cover its buttons.']
+    ] },
     { v: '2026.12.08', d: 'Dec 8, 2026', items: [
       ['💳', 'Fees and costs, side by side', 'Every sale now has a 💳 Fees box (transaction & processing, ad / promotion, and ＋ any other fee you name) that adds up to Total After Fees, and a 🧾 Costs box (shipping you paid and ＋ any other cost) that comes off your profit. You see the math right there: Selling Price − Fees = Total After Fees, and Total After Fees − item cost − costs = Profit.'],
       ['👯', 'Two people at once', 'When you and Andy use the app at the same time, changes to different parts of the same item are both kept, the screen no longer jumps or closes what you’re typing, open item details update by themselves, and Undo isn’t wiped by the other person’s changes.']

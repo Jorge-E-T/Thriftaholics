@@ -167,6 +167,16 @@
 
   /* ---- modal ---- */
   let modalResolve = null;
+  /* phones: keep dialogs inside the visible part of the screen — Android's address bar and the
+     iPhone/Android keyboard shrink it, and a dialog sized to the full screen hides its buttons */
+  function fitViewport() {
+    const vv = window.visualViewport; if (!vv) return;
+    document.documentElement.style.setProperty('--vv-h', Math.round(vv.height) + 'px');
+    document.documentElement.style.setProperty('--vv-top', Math.round(vv.offsetTop) + 'px');
+  }
+  if (window.visualViewport) { visualViewport.addEventListener('resize', fitViewport); visualViewport.addEventListener('scroll', fitViewport); }
+  window.addEventListener('orientationchange', () => setTimeout(fitViewport, 300));
+  fitViewport();
   U.modal = ({ title, body, buttons = [], onOpen, wide }) => new Promise((resolve) => {
     const m = U.$('#modal');
     U.$('#modalTitle').textContent = title;
@@ -190,7 +200,7 @@
       foot.appendChild(el);
     });
     U.$('.modal', m).style.width = wide === 'xl' ? 'min(1120px, 100%)' : wide ? 'min(820px, 100%)' : '';
-    m.classList.remove('hidden');
+    m.classList.remove('hidden'); document.body.classList.add('modal-open'); fitViewport();
     modalResolve = resolve;
     const first = U.$('input, select, textarea', bodyEl);
     // focus the first field — unless the cursor is already inside the window (autofill / fast typing)
@@ -198,6 +208,7 @@
     if (onOpen) onOpen(bodyEl);
   });
   function close(val) {
+    document.body.classList.remove('modal-open');
     U.$('#modal').classList.add('hidden');
     const r = modalResolve; modalResolve = null;
     if (r) r(val);
