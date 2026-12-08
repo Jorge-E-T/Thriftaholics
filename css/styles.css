@@ -2016,3 +2016,19 @@ table tbody tr.sku-sold > td { border-top: 1px dashed #c9952e !important; }
   .mb-pr { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .mb-row, .mb-row.mb-gone { animation: none; } }
+
+/* ---- Dialogs on phones (Android & iPhone): the Save button always stays on screen ---- */
+.modal { max-height: 92vh; max-height: 92dvh; }
+.modal-head, .modal-foot { flex: none; }
+.modal-body { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+@media (max-width: 720px) {
+  /* size the dialog to the part of the screen you can actually see (browser bars and keyboard excluded) */
+  .modal-backdrop { inset: auto 0 auto 0; top: var(--vv-top, 0px); height: var(--vv-h, 100dvh); }
+  .modal { max-height: 94vh; max-height: calc(var(--vv-h, 100dvh) - 10px); }
+  .modal-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); background: var(--surface); border-radius: 0; position: relative; z-index: 2; box-shadow: 0 -6px 14px rgba(0,0,0,.06); }
+  .modal-foot .btn { min-height: 44px; }
+  .modal-foot .btn-primary { flex: 1 1 auto; }
+}
+/* messages never cover a dialog's buttons: while a dialog is open they show at the top */
+body.modal-open .toasts { top: calc(10px + env(safe-area-inset-top)); bottom: auto !important; left: 10px; right: 10px; align-items: center; }
+body.modal-open .undo-dock, body.modal-open .fab-add, body.modal-open .bulkbar { visibility: hidden; }
