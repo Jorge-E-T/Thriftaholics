@@ -2032,3 +2032,4 @@ table tbody tr.sku-sold > td { border-top: 1px dashed #c9952e !important; }
 /* messages never cover a dialog's buttons: while a dialog is open they show at the top */
 body.modal-open .toasts { top: calc(10px + env(safe-area-inset-top)); bottom: auto !important; left: 10px; right: 10px; align-items: center; }
 body.modal-open .undo-dock, body.modal-open .fab-add, body.modal-open .bulkbar { visibility: hidden; }
+.remote-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--fresh) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--fresh) 30%, var(--line)); font-size: 13.5px; }
