@@ -222,6 +222,21 @@
     });
     render();
   }
+  /* Ask the cloud again from scratch. Phones (iPhones especially) quietly drop the live connection
+     while the app sits in the background, so "Sync now" and coming back to the app re-open it and
+     fetch the latest copy instead of trusting what was last heard. The encryption key is kept. */
+  function relisten() {
+    if (!running) { start(); return; }
+    unsubs.forEach((u) => { try { u(); } catch (_) { /* ignore */ } });
+    unsubs = []; running = false; clearTimeout(schedTimer); schedTimer = null;
+    start();
+  }
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (running && hiddenAt && Date.now() - hiddenAt > 20000) relisten();
+    hiddenAt = 0;
+  });
   function activityBlocked() {
     actOff = true;
     if (!actWarned) { actWarned = true; console.warn('cloud sync: activity history is not allowed by the Firestore rules yet'); global.U && U.toast('Activity history stays on this device until the updated Firestore rules are published (see the sync guide). Everything else syncs normally.', '', { ms: 9000 }); }
@@ -533,7 +548,7 @@
       api = a;
       if (inited) return; inited = true;
       wireCard();
-      window.addEventListener('online', () => { offline = false; render(); if (running) schedule(500); });
+      window.addEventListener('online', () => { offline = false; render(); if (running) relisten(); });
       window.addEventListener('offline', () => { offline = true; render(); });
       cfg = global.FIREBASE_CONFIG || null;
       cfgOk = configured(cfg) || !!global.__cloudMock;
@@ -553,7 +568,7 @@
     unlocked(pw) { unlockedPw = pw; start(); },
     lock() { unlockedPw = null; stop(); },
     changed() { if (!running || api.applying()) return; schedule(1500); },
-    now() { lastErr = null; if (keyProblem) { keyProblem = null; key = null; } if (running) schedule(0); else start(); render(); return Promise.resolve(); },
+    now() { lastErr = null; if (keyProblem) { keyProblem = null; key = null; } relisten(); render(); return Promise.resolve(); },
     status: () => statusInfo(),
     signedIn: () => !!user,
     email: () => (user && user.email) || '',

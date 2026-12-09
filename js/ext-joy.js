@@ -352,6 +352,10 @@
      WHAT'S NEW (once per device after each update)
      ===================================================== */
   const CHANGES = [
+    { v: '2026.12.08c', d: 'Dec 8, 2026', items: [
+      ['🔄', 'Sync now really re-checks', 'Phones (iPhones especially) can quietly lose their live link to the cloud while the app sits in the background. ⟳ Sync now — and simply coming back to the app — now reconnect and fetch the latest copy.'],
+      ['✏️', 'Edit always shows the latest', 'An Edit window opens with the newest copy of the item, and if the item changes on another device while it’s open (and you haven’t typed yet), it reloads by itself — or offers “Show the latest”.']
+    ] },
     { v: '2026.12.08b', d: 'Dec 8, 2026', items: [
       ['📱', 'Save button always on screen', 'On Android and iPhone, windows now fit the part of the screen you can see — even with the keyboard open — so Save changes is always there. Messages show at the top while a window is open, so they never cover its buttons.']
     ] },

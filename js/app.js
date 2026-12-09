@@ -1204,9 +1204,11 @@
   const numVal = (v) => (v === null || v === undefined ? '' : v);
 
   async function itemDialog(item, opts = {}) {
+    if (item && item.id) item = findItem(item.id) || item; // always open the newest copy (it may have just synced from another device)
     // opts.prefill: starting values for a new item; opts.files: photos already chosen (from Quick add)
     const it = item ? U.clone(item) : blankItem(opts.prefill || {});
     const body = document.createElement('div');
+    if (item) body.dataset.itemForm = it.id;
     body.innerHTML = `
       <div class="photo-field">
         <div class="thumb thumb-lg" data-drop tabindex="0" title="Click to upload or drag & drop an image"></div>
@@ -1472,7 +1474,7 @@
         else b.querySelectorAll('.sh-strip img[data-ph]').forEach((im) => im.addEventListener('click', () => { const main = b.querySelector('.sh-photo img'); if (main) main.src = im.dataset.full || im.src; b.querySelectorAll('.sh-strip img').forEach((x) => x.classList.toggle('on', x === im)); }));
       }
     });
-    if (go === 'edit') itemDialog(it);
+    if (go === 'edit') itemDialog(findItem(id) || it);
     else if (go === 'sold') markSoldDialog([it]);
     else if (go === 'dup') duplicateItems([it]);
     else if (go === 'label') Labels.print([it], labelCtx());
@@ -3225,7 +3227,7 @@
   /* Changes from another device: redraw — but never under someone's fingers. While a field on the
      page is being typed in (a table cell, a setting…), wait until they leave it, then redraw. */
   let remoteRedraw = null;
-  document.addEventListener('input', (e) => { const sh = e.target.closest && e.target.closest('.sheet[data-item]'); if (sh) sh.dataset.typed = '1'; }, true);
+  document.addEventListener('input', (e) => { const sh = e.target.closest && e.target.closest('.sheet[data-item], [data-item-form]'); if (sh) sh.dataset.typed = '1'; }, true);
   function editingNow() {
     const ae = document.activeElement;
     if (!ae || ae === document.body || !ae.closest) return false;
@@ -3240,6 +3242,16 @@
       // an item's detail sheet that is open shows the other device's change right away
       const sh = document.querySelector('#modal:not(.hidden) .sheet[data-item]');
       if (sh && ids && ids.has('items:' + sh.dataset.item) && !sh.dataset.typed) openItemSheet(sh.dataset.item);
+      // an Edit window that is open for an item the other device just changed
+      const fm = document.querySelector('#modal:not(.hidden) [data-item-form]');
+      if (fm && ids && ids.has('items:' + fm.dataset.itemForm)) {
+        const id = fm.dataset.itemForm;
+        if (!fm.dataset.typed) { U.closeModal(null); setTimeout(() => itemDialog(findItem(id)), 60); }
+        else if (!fm.querySelector('.remote-note')) {
+          fm.insertAdjacentHTML('afterbegin', `<div class="remote-note"><span>🔄 This item was just changed on another device.</span><button type="button" class="btn btn-sm" data-remote-reload>Show the latest</button></div>`);
+          fm.querySelector('[data-remote-reload]').onclick = () => { U.closeModal(null); setTimeout(() => itemDialog(findItem(id)), 60); };
+        }
+      }
     };
     if (!editingNow()) { if (remoteRedraw) { document.removeEventListener('focusout', remoteRedraw.fn, true); } run(); return; }
     if (remoteRedraw) { remoteRedraw.settings = remoteRedraw.settings || settingsToo; return; }
@@ -4019,7 +4031,7 @@
   /* =========================================================
      SAFETY SNAPSHOTS — automatic restore points
      ========================================================= */
-  const APP_VERSION = '2026.12.08b';
+  const APP_VERSION = '2026.12.08c';
   const MAX_SNAPSHOTS = 10;
   async function takeSnapshot(reason) {
     if (!state.items.length && !state.expenses.length) return;
